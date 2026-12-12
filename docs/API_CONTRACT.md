@@ -1,6 +1,6 @@
 # Kontrak REST API — Smart House 1 (Mobile ↔ Backend)
 
-> **Catatan (Desember 2026):** backend diputuskan memakai **Supabase**, bukan REST API sendiri. Aplikasi kini memakai `lib/services/supabase_smart_house_service.dart`, dan skema tabelnya ada di repo `smarthouse-backend/supabase/migrations`. Nilai `status`/`severity` dan kode subsistem & perangkat tetap sama dengan dokumen ini. Beda nama kolom: `timestamp` → `created_at`, dan `subsystem_type` → `subsystem` (tabel `notifications`).
+> **Catatan (Desember 2026):** backend diputuskan memakai **Supabase**, bukan REST API sendiri. Aplikasi kini memakai `lib/services/supabase_smart_house_service.dart`, dan skema tabelnya ada di `backend/supabase/migrations`. Nilai `status`/`severity` dan kode subsistem & perangkat tetap sama dengan dokumen ini. Beda nama kolom: `timestamp` → `created_at`, dan `subsystem_type` → `subsystem` (tabel `notifications`).
 
 Dokumen ini menjadi acuan bersama antara tim **Mobile (Handhika & Edsel)** dan **Backend** agar pembuatan `lib/services/api_smart_house_service.dart` langsung cocok tanpa perlu merombak UI Flutter.
 

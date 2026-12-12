@@ -1,0 +1,86 @@
+# Kontrak Topik MQTT — Smart House 1
+
+Acuan untuk tim hardware (firmware ESP32) dan backend. Semua payload berupa **JSON UTF-8**, kecuali topik `status` yang berupa teks biasa.
+
+`{house}` = `HOUSE_ID` (default `house1`), harus sama di firmware dan di `.env` bridge.
+
+| Arah | Topik | QoS | Retain |
+|---|---|---|---|
+| ESP32 → bridge | `smarthouse/{house}/{subsystem}/telemetry` | 0 | tidak |
+| ESP32 → bridge | `smarthouse/{house}/{subsystem}/status` | 1 | **ya** |
+| bridge → ESP32 | `smarthouse/{house}/device/{device}/set` | 1 | tidak |
+| ESP32 → bridge | `smarthouse/{house}/device/{device}/ack` | 1 | tidak |
+| ESP32 → bridge | `smarthouse/{house}/device/{device}/state` | 1 | tidak |
+
+`{subsystem}`: `parking`, `laundry_light`, `safety`, `energy`
+`{device}`: `parking_gate`, `clothesline`, `house_lamp`, `safety_alarm`
+
+---
+
+## 1. Telemetri (tiap 2–10 detik)
+
+Kirim hanya kunci milik subsistem Anda. Kunci yang tidak dikirim tetap memakai nilai terakhir.
+
+| Subsistem | Contoh payload |
+|---|---|
+| `parking` (Imam & Wiky) | `{"slots_used": 1, "slots_total": 2}` |
+| `laundry_light` (Opik & Fikhar) | `{"temperature": 28.4, "humidity": 68}` |
+| `safety` (Rici) | `{"gas_ppm": 175, "flame": false}` |
+| `energy` (Satria) | `{"battery_pct": 85, "solar_voltage": 12.6, "charging": true}` |
+
+Bridge menyimpan riwayat grafik paling sering sekali per menit per subsistem (`HISTORY_INTERVAL_SECONDS`).
+
+Ambang peringatan (dibuat otomatis oleh database):
+- `gas_ppm > 230` → notifikasi kritis, kartu Keamanan merah
+- `flame: true` → notifikasi kritis
+- `battery_pct < 68` → notifikasi peringatan (kartu Energi merah bila `< 70`)
+
+## 2. Status online (Last Will)
+
+Saat `connect`, setel **Last Will**: topik `.../{subsystem}/status`, payload `offline`, QoS 1, retain `true`. Setelah terhubung, publish `online` (retain) ke topik yang sama.
+
+Jika ESP32 mati/putus, broker otomatis mengirim `offline`. Sebagai cadangan, bridge juga menandai offline bila tidak ada telemetri selama 60 detik.
+
+```cpp
+// PubSubClient
+client.connect(clientId, user, pass, "smarthouse/house1/safety/status", 1, true, "offline");
+client.publish("smarthouse/house1/safety/status", "online", true);
+```
+
+## 3. Perintah ke aktuator
+
+Subscribe ke `.../device/{device}/set` untuk setiap aktuator milik subsistem Anda:
+
+```json
+{ "command_id": "8f0c...", "active": true, "auto_mode": false }
+```
+
+- `active` dan `auto_mode` bersifat opsional; ubah hanya yang dikirim.
+- Perintah `active` dari aplikasi selalu disertai `auto_mode: false` (pindah ke manual).
+
+Setelah dieksekusi, **wajib** balas dalam 10 detik ke `.../device/{device}/ack` dengan `command_id` yang sama dan status aktual:
+
+```json
+{ "command_id": "8f0c...", "ok": true, "active": true, "auto_mode": false }
+```
+
+Bila gagal: `{"command_id": "8f0c...", "ok": false, "error": "Servo macet", "active": false, "auto_mode": false}`.
+Tanpa ack dalam 10 detik, aplikasi menampilkan **Gagal** ("Perangkat tidak merespons").
+
+## 4. Perubahan status di luar aplikasi
+
+Saat aturan otomatis atau tombol fisik mengubah aktuator, publish ke `.../device/{device}/state`:
+
+```json
+{ "active": false, "auto_mode": true, "source": "auto" }
+```
+
+`source`: `auto` (dicatat di Riwayat Controlling sebagai "Otomatisasi Sistem"), `manual` (tombol fisik), atau `boot` (saat ESP32 baru menyala). Kirim `boot` sekali setelah terhubung agar aplikasi tahu status awal.
+
+## Menguji tanpa hardware
+
+```bash
+cd bridge
+npm run simulate          # meniru 4 ESP32
+mosquitto_sub -h <broker> -t 'smarthouse/house1/#' -v   # lihat semua lalu lintas
+```

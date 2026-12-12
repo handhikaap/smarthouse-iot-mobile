@@ -11,7 +11,7 @@ import 'smart_house_service.dart';
 ///
 /// Data sensor & status aktuator ditulis oleh bridge MQTT di server;
 /// aplikasi hanya membaca tabel dan menulis perintah ke `device_commands`.
-/// Skema: repo `smarthouse-backend/supabase/migrations`.
+/// Skema: `backend/supabase/migrations`.
 class SupabaseSmartHouseService implements SmartHouseService {
   final SupabaseClient _client;
 

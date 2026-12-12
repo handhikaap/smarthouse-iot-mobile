@@ -56,8 +56,8 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 
 ## Tugas Lanjutan (Untuk Edsel / Kolaborasi Berikutnya)
 
-- [x] **Integrasi Backend Supabase**: `lib/services/supabase_smart_house_service.dart` mengimplementasikan `SmartHouseService` di atas Supabase. Data sensor masuk lewat MQTT → bridge → Supabase (repo `smarthouse-backend`). Aktif otomatis bila kredensial diberikan saat `flutter run` (lihat langkah 3).
-- [ ] **Uji Backend Asli**: Buat project Supabase, jalankan migrasi & bridge, lalu uji alur lengkap dengan simulator (`npm run simulate` di `smarthouse-backend/bridge`).
+- [x] **Integrasi Backend Supabase**: `lib/services/supabase_smart_house_service.dart` mengimplementasikan `SmartHouseService` di atas Supabase. Data sensor masuk lewat MQTT → bridge → Supabase (folder `backend/`). Aktif otomatis bila kredensial diberikan saat `flutter run` (lihat langkah 3).
+- [ ] **Uji Backend Asli**: Buat project Supabase, jalankan migrasi & bridge, lalu uji alur lengkap dengan simulator (`npm run simulate` di `backend/bridge`).
 - [ ] **Penyimpanan Lokal Persisten**: Simpan token login, alamat server API, mode gelap, dan preferensi notifikasi memakai `flutter_secure_storage` / `shared_preferences` agar tidak ter-reset saat aplikasi ditutup.
 - [ ] **Notifikasi Sistem Android**: Pasang `flutter_local_notifications` (dan opsional Firebase Cloud Messaging / FCM) agar peringatan bahaya gas/api muncul di *status bar* HP Android.
 - [ ] **Uji di Perangkat Android Asli**: Tes koneksi ke Supabase dari HP (izin internet sudah ditambahkan di `AndroidManifest.xml`).
@@ -208,4 +208,4 @@ Hasil APK tersimpan di `build/app/outputs/flutter-apk/app-release.apk`.
 - **Perubahan tidak muncul setelah `git pull`**: jalankan `flutter pub get`, lalu lakukan **Hot Restart** (tekan `R` besar di terminal, bukan `r` kecil).
 - **Error Gradle saat pertama kali run di Android**: pastikan koneksi internet aktif karena Gradle perlu mengunduh dependensi Android pertama kali, atau jalankan `flutter clean && flutter pub get`.
 - **Aplikasi masih menampilkan data dummy**: pastikan `--dart-define-from-file=supabase.env.json` ikut dijalankan dan kedua nilai di file itu terisi. Lakukan *Hot Restart* penuh (stop lalu `flutter run` lagi), karena nilai `--dart-define` hanya terbaca saat build.
-- **Perintah kontrol selalu "Gagal"**: bridge MQTT belum berjalan atau ESP32/simulator tidak membalas ack dalam 10 detik. Cek log bridge di repo `smarthouse-backend`.
+- **Perintah kontrol selalu "Gagal"**: bridge MQTT belum berjalan atau ESP32/simulator tidak membalas ack dalam 10 detik. Cek log bridge di `backend/bridge`.
