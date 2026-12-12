@@ -153,7 +153,36 @@ flutter run -d chrome
 1. Buka Android Studio → **Device Manager** → nyalakan salah satu emulator Android.
 2. Jalankan `flutter run`.
 
-### 4. Verifikasi Kode & Build APK
+### 4. Aturan Kolaborasi Git (Wajib Pakai Branch!)
+> **DILARANG `git push` langsung ke branch `main`!**
+> Branch `main` dijaga tetap stabil dan siap demo. Setiap penambahan fitur atau perbaikan bug **wajib** dikerjakan di branch terpisah, lalu digabung lewat **Pull Request (PR)** di GitHub.
+
+Alur kerja harian yang wajib diikuti:
+```bash
+# 1. Pastikan branch main selalu terbaru
+git checkout main
+git pull origin main
+
+# 2. Buat branch baru sesuai fitur (contoh untuk Edsel)
+git checkout -b feat/edsel-api-integration
+
+# 3. Kerjakan kode, lalu pastikan lolos analisis & tes
+flutter analyze
+flutter test
+
+# 4. Commit dan push ke branch sendiri (BUKAN ke main)
+git add .
+git commit -m "feat: integrasi endpoint login dan dashboard API"
+git push -u origin feat/edsel-api-integration
+```
+5. Buka GitHub → klik **Compare & pull request** → buat **Pull Request** ke branch `main` agar bisa di-*review* bersama sebelum di-*merge*.
+
+Contoh penamaan branch:
+- `feat/edsel-api-integration` (fitur baru)
+- `feat/edsel-android-notifications` (fitur notifikasi Android)
+- `fix/dashboard-overflow` (perbaikan bug)
+
+### 5. Verifikasi Kode & Build APK
 Jalankan selalu sebelum *commit* atau *push*:
 ```bash
 flutter analyze
@@ -165,7 +194,7 @@ flutter build apk --release
 ```
 Hasil APK tersimpan di `build/app/outputs/flutter-apk/app-release.apk`.
 
-### 5. Troubleshooting Umum
+### 6. Troubleshooting Umum
 - **Perubahan tidak muncul setelah `git pull`**: jalankan `flutter pub get`, lalu lakukan **Hot Restart** (tekan `R` besar di terminal, bukan `r` kecil).
 - **Error Gradle saat pertama kali run di Android**: pastikan koneksi internet aktif karena Gradle perlu mengunduh dependensi Android pertama kali, atau jalankan `flutter clean && flutter pub get`.
 - **HP Android tidak bisa akses backend di laptop (`localhost`)**: gunakan **IP lokal laptop** (cek lewat `ipconfig` di Windows, misal `http://192.168.1.15:8000/api`) dan ubah langsung lewat menu **Pengaturan → Alamat Server API** di dalam aplikasi.
