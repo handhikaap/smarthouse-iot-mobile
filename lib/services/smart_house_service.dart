@@ -1,0 +1,39 @@
+import '../models/app_notification.dart';
+import '../models/auth_session.dart';
+import '../models/device_control.dart';
+import '../models/sensor_history.dart';
+import '../models/subsystem_status.dart';
+
+/// Kontrak: "apa saja yang bisa diminta aplikasi dari sistem".
+///
+/// Sekarang diisi data dummy ([MockSmartHouseService]).
+/// Nanti diganti versi yang memanggil REST API backend,
+/// tanpa perlu mengubah layar/provider sama sekali.
+abstract class SmartHouseService {
+  Future<UserAccount> login({required String email, required String password});
+
+  Future<void> logout();
+
+  Future<List<SubsystemStatus>> fetchSubsystems();
+
+  Future<List<SensorSeries>> fetchHistory(
+    SubsystemType type,
+    HistoryPeriod period,
+  );
+
+  Future<List<ControllableDevice>> fetchControllableDevices();
+
+  Future<List<ControlLog>> fetchControlLogs();
+
+  Future<ControllableDevice> sendDeviceCommand({
+    required ControlDeviceId deviceId,
+    bool? targetActive,
+    bool? targetAutoMode,
+  });
+
+  Future<List<AppNotification>> fetchNotifications();
+
+  Future<void> markNotificationRead(String notificationId);
+
+  Future<void> markAllNotificationsRead();
+}

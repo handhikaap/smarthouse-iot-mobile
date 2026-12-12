@@ -1,0 +1,57 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IDE & Editor (pengaturan lokal tiap laptop tidak perlu di-push)
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# Flutter / Dart / Pub
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+.widget_preview/
+
+# Symbolication & Obfuscation
+app.*.symbols
+app.*.map.json
+
+# Android lokal & hasil build APK/AAB
+android/local.properties
+android/.gradle/
+android/captures/
+android/gradlew.bat.bak
+/android/app/debug
+/android/app/profile
+/android/app/release
+*.apk
+*.aab
+
+# Kunci rahasia, environment, & signing keystore (JANGAN di-push ke GitHub!)
+.env
+.env.*
+!.env.example
+android/key.properties
+*.jks
+*.keystore
