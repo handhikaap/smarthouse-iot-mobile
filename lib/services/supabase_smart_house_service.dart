@@ -1,0 +1,346 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/app_notification.dart';
+import '../models/auth_session.dart';
+import '../models/device_control.dart';
+import '../models/sensor_history.dart';
+import '../models/subsystem_status.dart';
+import 'smart_house_service.dart';
+
+/// Implementasi [SmartHouseService] di atas Supabase.
+///
+/// Data sensor & status aktuator ditulis oleh bridge MQTT di server;
+/// aplikasi hanya membaca tabel dan menulis perintah ke `device_commands`.
+/// Skema: repo `smarthouse-backend/supabase/migrations`.
+class SupabaseSmartHouseService implements SmartHouseService {
+  final SupabaseClient _client;
+
+  /// Sedikit lebih lama dari batas tunggu ack di bridge (10 detik),
+  /// supaya status "Gagal" dari bridge sempat terbaca.
+  static const _commandTimeout = Duration(seconds: 12);
+  static const _pollInterval = Duration(milliseconds: 400);
+
+  SupabaseSmartHouseService(this._client);
+
+  // ---------------------------------------------------------------------------
+  // Autentikasi
+  // ---------------------------------------------------------------------------
+
+  @override
+  Future<UserAccount> login({
+    required String email,
+    required String password,
+  }) async {
+    final AuthResponse response;
+    try {
+      response = await _client.auth.signInWithPassword(
+        email: email.trim().toLowerCase(),
+        password: password,
+      );
+    } on AuthException catch (e) {
+      throw Exception(_authMessage(e));
+    }
+
+    final user = response.user;
+    final session = response.session;
+    if (user == null || session == null) {
+      throw Exception('Login gagal. Coba lagi.');
+    }
+
+    final profile = await _client
+        .from('profiles')
+        .select('name, role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    final accountEmail = user.email ?? email;
+    final profileName = (profile?['name'] as String?)?.trim() ?? '';
+    return UserAccount(
+      name: profileName.isNotEmpty
+          ? profileName
+          : accountEmail.split('@').first,
+      email: accountEmail,
+      role: profile?['role'] as String? ?? 'Anggota',
+      token: session.accessToken,
+    );
+  }
+
+  @override
+  Future<void> logout() => _client.auth.signOut();
+
+  // ---------------------------------------------------------------------------
+  // Monitoring
+  // ---------------------------------------------------------------------------
+
+  @override
+  Future<List<SubsystemStatus>> fetchSubsystems() async {
+    final rows = await _client
+        .from('subsystems')
+        .select('type, title, is_online, has_alert, metrics');
+
+    final result = [
+      for (final row in rows)
+        if (_subsystemFromDb(row['type'] as String) case final type?)
+          SubsystemStatus(
+            type: type,
+            title: row['title'] as String,
+            isOnline: row['is_online'] as bool,
+            hasAlert: row['has_alert'] as bool,
+            metrics: [
+              for (final m in (row['metrics'] as List).cast<Map<String, dynamic>>())
+                Metric(
+                  label: m['label'] as String,
+                  value: m['value'] as String,
+                  unit: m['unit'] as String? ?? '',
+                ),
+            ],
+          ),
+    ];
+    result.sort((a, b) => a.type.index.compareTo(b.type.index));
+    return result;
+  }
+
+  @override
+  Future<List<SensorSeries>> fetchHistory(
+    SubsystemType type,
+    HistoryPeriod period,
+  ) async {
+    final rows = await _client.rpc(
+      'get_history',
+      params: {'p_subsystem': _subsystemToDb(type), 'p_days': period.days},
+    ) as List<dynamic>;
+
+    // Baris sudah terurut per parameter lalu waktu; kelompokkan per parameter.
+    final grouped = <String, ({String unit, List<HistoryPoint> points})>{};
+    for (final row in rows.cast<Map<String, dynamic>>()) {
+      final name = row['parameter_name'] as String;
+      final series = grouped.putIfAbsent(
+        name,
+        () => (unit: row['unit'] as String, points: <HistoryPoint>[]),
+      );
+      series.points.add(
+        HistoryPoint(
+          timestamp: DateTime.parse(row['bucket'] as String).toLocal(),
+          value: (row['value'] as num).toDouble(),
+        ),
+      );
+    }
+
+    return [
+      for (final entry in grouped.entries)
+        SensorSeries(
+          parameterName: entry.key,
+          unit: entry.value.unit,
+          points: entry.value.points,
+        ),
+    ];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Controlling
+  // ---------------------------------------------------------------------------
+
+  @override
+  Future<List<ControllableDevice>> fetchControllableDevices() async {
+    final rows = await _client.from('devices').select(_deviceColumns);
+    final devices = [
+      for (final row in rows)
+        ?_deviceFromRow(row),
+    ];
+    devices.sort((a, b) => a.id.index.compareTo(b.id.index));
+    return devices;
+  }
+
+  @override
+  Future<List<ControlLog>> fetchControlLogs() async {
+    final rows = await _client
+        .from('control_logs')
+        .select()
+        .order('created_at', ascending: false)
+        .limit(50);
+
+    return [
+      for (final row in rows)
+        ControlLog(
+          id: row['id'] as String,
+          deviceName: row['device_name'] as String,
+          commandLabel: row['command_label'] as String,
+          timestamp: DateTime.parse(row['created_at'] as String).toLocal(),
+          status: _commandStatusFromDb(row['status'] as String),
+          actor: row['actor'] as String,
+        ),
+    ];
+  }
+
+  /// Menulis perintah ke `device_commands`, lalu menunggu bridge mengubah
+  /// statusnya menjadi `success` (ack dari ESP32) atau `failed`.
+  @override
+  Future<ControllableDevice> sendDeviceCommand({
+    required ControlDeviceId deviceId,
+    bool? targetActive,
+    bool? targetAutoMode,
+  }) async {
+    final dbId = _deviceToDb(deviceId);
+    final inserted = await _client
+        .from('device_commands')
+        .insert({
+          'device_id': dbId,
+          'target_active': ?targetActive,
+          'target_auto_mode': ?targetAutoMode,
+          'actor': 'Mobile App',
+        })
+        .select('id')
+        .single();
+    final commandId = inserted['id'] as String;
+
+    final deadline = DateTime.now().add(_commandTimeout);
+    while (DateTime.now().isBefore(deadline)) {
+      await Future.delayed(_pollInterval);
+      final command = await _client
+          .from('device_commands')
+          .select('status, error')
+          .eq('id', commandId)
+          .single();
+
+      switch (command['status']) {
+        case 'success':
+          final row = await _client
+              .from('devices')
+              .select(_deviceColumns)
+              .eq('id', dbId)
+              .single();
+          return _deviceFromRow(row)!;
+        case 'failed':
+          throw Exception(command['error'] as String? ?? 'Perintah gagal.');
+      }
+    }
+    throw Exception('Perangkat tidak merespons.');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Notifikasi
+  // ---------------------------------------------------------------------------
+
+  @override
+  Future<List<AppNotification>> fetchNotifications() async {
+    final rows = await _client
+        .from('notifications')
+        .select('id, title, message, subsystem, severity, is_read, created_at')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    return [
+      for (final row in rows)
+        if (_subsystemFromDb(row['subsystem'] as String) case final type?)
+          AppNotification(
+            id: row['id'] as String,
+            title: row['title'] as String,
+            message: row['message'] as String,
+            subsystemType: type,
+            severity: NotificationSeverity.values.firstWhere(
+              (s) => s.name == row['severity'],
+              orElse: () => NotificationSeverity.info,
+            ),
+            timestamp: DateTime.parse(row['created_at'] as String).toLocal(),
+            isRead: row['is_read'] as bool,
+          ),
+    ];
+  }
+
+  @override
+  Future<void> markNotificationRead(String notificationId) async {
+    await _client
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('id', notificationId);
+  }
+
+  @override
+  Future<void> markAllNotificationsRead() async {
+    await _client
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('is_read', false);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pemetaan nilai database <-> enum Dart
+  // ---------------------------------------------------------------------------
+
+  static const _deviceColumns =
+      'id, name, is_auto_mode, automation_rule, is_active, active_label, '
+      'inactive_label, action_on_label, action_off_label, '
+      'requires_confirmation, subsystems(title)';
+
+  static const _subsystemNames = {
+    SubsystemType.parking: 'parking',
+    SubsystemType.laundryLight: 'laundry_light',
+    SubsystemType.safety: 'safety',
+    SubsystemType.energy: 'energy',
+  };
+
+  static const _deviceNames = {
+    ControlDeviceId.parkingGate: 'parking_gate',
+    ControlDeviceId.clothesline: 'clothesline',
+    ControlDeviceId.houseLamp: 'house_lamp',
+    ControlDeviceId.safetyAlarm: 'safety_alarm',
+  };
+
+  static String _subsystemToDb(SubsystemType type) => _subsystemNames[type]!;
+
+  static SubsystemType? _subsystemFromDb(String value) {
+    for (final entry in _subsystemNames.entries) {
+      if (entry.value == value) return entry.key;
+    }
+    return null;
+  }
+
+  static String _deviceToDb(ControlDeviceId id) => _deviceNames[id]!;
+
+  static ControlDeviceId? _deviceFromDb(String value) {
+    for (final entry in _deviceNames.entries) {
+      if (entry.value == value) return entry.key;
+    }
+    return null;
+  }
+
+  static CommandExecutionStatus _commandStatusFromDb(String value) =>
+      switch (value) {
+        'success' => CommandExecutionStatus.success,
+        'failed' => CommandExecutionStatus.failed,
+        _ => CommandExecutionStatus.sending,
+      };
+
+  static ControllableDevice? _deviceFromRow(Map<String, dynamic> row) {
+    final id = _deviceFromDb(row['id'] as String);
+    if (id == null) return null;
+    final subsystem = row['subsystems'] as Map<String, dynamic>?;
+    return ControllableDevice(
+      id: id,
+      name: row['name'] as String,
+      subsystemTitle: subsystem?['title'] as String? ?? '',
+      isAutoMode: row['is_auto_mode'] as bool,
+      automationRule: row['automation_rule'] as String,
+      isActive: row['is_active'] as bool,
+      activeLabel: row['active_label'] as String,
+      inactiveLabel: row['inactive_label'] as String,
+      actionOnLabel: row['action_on_label'] as String,
+      actionOffLabel: row['action_off_label'] as String,
+      requiresConfirmation: row['requires_confirmation'] as bool,
+    );
+  }
+
+  static String _authMessage(AuthException e) {
+    final message = e.message.toLowerCase();
+    if (message.contains('invalid login credentials')) {
+      return 'Email atau password salah.';
+    }
+    if (message.contains('email not confirmed')) {
+      return 'Email belum dikonfirmasi. Cek kotak masuk email Anda.';
+    }
+    if (message.contains('network') || message.contains('socket')) {
+      return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
+    }
+    return e.message;
+  }
+}

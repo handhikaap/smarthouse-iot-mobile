@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// Banner peringatan lembut di atas Dashboard saat ada subsistem berbahaya.
+/// Banner peringatan di Dashboard saat ada subsistem dalam kondisi bahaya.
 class AlertBanner extends StatelessWidget {
   final List<String> titles;
 
@@ -10,27 +10,18 @@ class AlertBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.house;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.danger.withValues(alpha: 0.09),
+        color: c.negative.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.danger.withValues(alpha: 0.35)),
+        border: Border.all(color: c.negative.withValues(alpha: 0.24)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppTheme.danger.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.warning_amber_rounded,
-              color: AppTheme.danger,
-              size: 20,
-            ),
-          ),
+          Icon(Icons.warning_amber_rounded, size: 20, color: c.negative),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -38,19 +29,16 @@ class AlertBanner extends StatelessWidget {
               children: [
                 Text(
                   'Peringatan: ${titles.join(', ')}',
-                  style: const TextStyle(
-                    color: AppTheme.danger,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
+                  style: TextStyle(
+                    color: c.negative,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
-                  'Ketuk subsistem terkait untuk melihat detail sensor.',
-                  style: TextStyle(
-                    color: AppTheme.danger.withValues(alpha: 0.85),
-                    fontSize: 12,
-                  ),
+                  'Buka subsistem terkait untuk melihat detail sensor',
+                  style: TextStyle(color: c.textSecondary, fontSize: 13),
                 ),
               ],
             ),

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 
-/// Halaman Pengaturan dengan kartu profil bergaya modern dan ikon berkotak lembut.
+/// Halaman Pengaturan: profil, koneksi, preferensi, dan info proyek.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -14,137 +15,85 @@ class SettingsScreen extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     final settings = context.watch<SettingsProvider>();
     final user = auth.user;
+    final c = context.house;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (user != null) ...[
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppTheme.primaryDeep, AppTheme.primary],
-                ),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
-                    foregroundColor: Colors.white,
-                    child: Text(
-                      user.initials,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 18,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: c.raised,
+                      foregroundColor: c.textPrimary,
+                      child: Text(
+                        user.initials,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.name,
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          user.email,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            user.role,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
+                          const SizedBox(height: 2),
+                          Text(
+                            '${user.email} · ${user.role}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.textSecondary,
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 32),
           ],
-          _SectionLabel(text: 'KONEKSI BACKEND'),
-          const SizedBox(height: 8),
+          const _SectionLabel(text: 'Koneksi backend'),
           Card(
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 6,
-              ),
-              leading: _IconSquare(
-                icon: Icons.dns_outlined,
-                color: AppTheme.parkingAccent,
-              ),
-              title: const Text(
-                'Alamat Server API',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
+              leading: const Icon(Icons.dns_outlined),
+              title: const Text('Alamat server API'),
               subtitle: Text(settings.serverBaseUrl),
-              trailing: const Icon(Icons.edit_outlined, size: 20),
+              trailing: const Icon(Icons.edit_outlined, size: 18),
               onTap: () => _editServerUrl(context, settings),
             ),
           ),
-          const SizedBox(height: 20),
-          _SectionLabel(text: 'PREFERENSI APLIKASI'),
-          const SizedBox(height: 8),
+          const SizedBox(height: 32),
+          const _SectionLabel(text: 'Preferensi'),
           Card(
             child: Column(
               children: [
                 SwitchListTile(
-                  secondary: const _IconSquare(
-                    icon: Icons.dark_mode_outlined,
-                    color: AppTheme.primary,
-                  ),
-                  title: const Text(
-                    'Mode Gelap',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text('Ubah tampilan warna terang atau gelap'),
+                  secondary: const Icon(Icons.dark_mode_outlined),
+                  title: const Text('Mode gelap'),
+                  subtitle: const Text('Tampilan terang atau gelap'),
                   value: settings.isDarkMode,
                   onChanged: settings.setDarkMode,
                 ),
-                const Divider(height: 1),
+                const Divider(),
                 SwitchListTile(
-                  secondary: const _IconSquare(
-                    icon: Icons.notifications_active_outlined,
-                    color: AppTheme.warning,
-                  ),
-                  title: const Text(
-                    'Peringatan Notifikasi',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  secondary: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('Peringatan notifikasi'),
                   subtitle: const Text(
-                    'Terima peringatan bahaya gas, api, dan baterai rendah',
+                    'Peringatan gas, api, dan baterai rendah',
                   ),
                   value: settings.alertsEnabled,
                   onChanged: settings.setAlertsEnabled,
@@ -152,52 +101,40 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 20),
-          _SectionLabel(text: 'TENTANG PROYEK'),
-          const SizedBox(height: 8),
-          const Card(
+          const SizedBox(height: 32),
+          const _SectionLabel(text: 'Tentang proyek'),
+          Card(
             child: Column(
               children: [
-                ListTile(
-                  leading: _IconSquare(
-                    icon: Icons.home_work_outlined,
-                    color: AppTheme.energyAccent,
-                  ),
-                  title: Text(
-                    'Smart House 1 — Kelompok 4',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                const ListTile(
+                  leading: Icon(Icons.home_work_outlined),
+                  title: Text('Smart House 1 · Kelompok 4'),
                   subtitle: Text(
-                    'Praktikum Pemrograman IoT • Informatika ITENAS',
+                    'Praktikum Pemrograman IoT · Informatika ITENAS',
                   ),
                 ),
-                Divider(height: 1),
+                const Divider(),
                 ListTile(
-                  leading: _IconSquare(
-                    icon: Icons.developer_mode_outlined,
-                    color: Colors.blueGrey,
+                  leading: const Icon(Icons.storage_outlined),
+                  title: const Text('Sumber data'),
+                  subtitle: Text(
+                    SupabaseConfig.isConfigured
+                        ? 'Supabase, data langsung dari perangkat'
+                        : 'Data simulasi, Supabase belum dikonfigurasi',
                   ),
-                  title: Text(
-                    'Sumber Data Saat Ini',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text('Mode Simulasi (Mock Data) • Siap Integrasi API'),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-          SizedBox(
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () => _confirmLogout(context, auth),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.danger,
-                side: BorderSide(color: AppTheme.danger.withValues(alpha: 0.5)),
-              ),
-              icon: const Icon(Icons.logout_rounded),
-              label: const Text('Keluar dari Akun'),
+          const SizedBox(height: 32),
+          OutlinedButton.icon(
+            onPressed: () => _confirmLogout(context, auth),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: c.negative,
+              minimumSize: const Size.fromHeight(48),
             ),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Keluar'),
           ),
         ],
       ),
@@ -215,7 +152,7 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: const Text('Ubah Alamat Server API'),
+          title: const Text('Alamat server API'),
           content: TextField(
             controller: controller,
             decoration: InputDecoration(
@@ -259,15 +196,18 @@ class SettingsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Konfirmasi Keluar'),
-        content: const Text('Apakah kamu yakin ingin keluar dari akun ini?'),
+        title: const Text('Keluar dari akun?'),
+        content: const Text('Kamu perlu masuk lagi untuk memantau rumah'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
+            style: FilledButton.styleFrom(
+              backgroundColor: dialogCtx.house.negative,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: const Text('Keluar'),
           ),
@@ -287,33 +227,16 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        letterSpacing: 1.1,
-        fontWeight: FontWeight.w700,
-        color: Colors.grey[600],
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: context.house.textSecondary,
+        ),
       ),
-    );
-  }
-}
-
-class _IconSquare extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-
-  const _IconSquare({required this.icon, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Icon(icon, color: color, size: 20),
     );
   }
 }

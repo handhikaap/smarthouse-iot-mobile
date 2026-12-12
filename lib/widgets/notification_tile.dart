@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/app_notification.dart';
 import '../models/subsystem_status.dart';
+import 'status_chip.dart';
 
-/// Kartu notifikasi dengan garis aksen kiri dan badge tingkat keparahan.
+/// Kartu notifikasi. Lampu menyala sesuai tingkat keparahan selama belum
+/// dibaca, lalu padam (berongga) setelah dibaca.
 class NotificationTile extends StatelessWidget {
   final AppNotification notification;
   final VoidCallback onTap;
@@ -15,17 +17,14 @@ class NotificationTile extends StatelessWidget {
     required this.onTap,
   });
 
-  Color get _severityColor => switch (notification.severity) {
-        NotificationSeverity.critical => AppTheme.danger,
-        NotificationSeverity.warning => AppTheme.warning,
-        NotificationSeverity.info => AppTheme.primary,
-      };
-
-  IconData get _severityIcon => switch (notification.severity) {
-        NotificationSeverity.critical => Icons.crisis_alert_rounded,
-        NotificationSeverity.warning => Icons.warning_amber_rounded,
-        NotificationSeverity.info => Icons.info_outline_rounded,
-      };
+  LampTone get _tone {
+    if (notification.isRead) return LampTone.off;
+    return switch (notification.severity) {
+      NotificationSeverity.critical => LampTone.alert,
+      NotificationSeverity.warning => LampTone.pending,
+      NotificationSeverity.info => LampTone.on,
+    };
+  }
 
   String get _subsystemLabel => switch (notification.subsystemType) {
         SubsystemType.parking => 'Parkiran',
@@ -36,76 +35,51 @@ class NotificationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.house;
     final unread = !notification.isRead;
-    final colors = Theme.of(context).colorScheme;
-    final borderColor = unread
-        ? _severityColor.withValues(alpha: 0.35)
-        : AppTheme.cardBorder(context);
 
     return Card(
-      color: unread ? colors.surface : colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: borderColor, width: unread ? 1.2 : 1),
-      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _severityColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(_severityIcon, color: _severityColor, size: 20),
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: IndicatorLamp(tone: _tone),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            style: TextStyle(
-                              fontWeight:
-                                  unread ? FontWeight.w700 : FontWeight.w600,
-                              fontSize: 14.5,
-                            ),
-                          ),
-                        ),
-                        if (unread)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: _severityColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                      ],
+                    Text(
+                      notification.title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: unread ? c.textPrimary : c.textSecondary,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       notification.message,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        height: 1.35,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: c.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '$_subsystemLabel • ${_formatTime(notification.timestamp)}',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                      '$_subsystemLabel · ${_formatTime(notification.timestamp)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: c.textMuted,
+                        fontFeatures: tabularFigures,
+                      ),
                     ),
                   ],
                 ),

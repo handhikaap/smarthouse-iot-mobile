@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/sensor_history.dart';
 
-/// Menampilkan 4 statistik wajib modul: Rata-rata, Minimum, Maksimum, Jumlah Data,
-/// dengan ikon kecil dan angka tabular agar rapi.
+/// 4 statistik wajib modul: Rata-rata, Minimum, Maksimum, Jumlah data.
+/// Satu kartu 2×2 dipisah garis tipis, isinya angka saja.
 class StatsSummaryGrid extends StatelessWidget {
   final SensorSeries series;
 
@@ -12,53 +12,65 @@ class StatsSummaryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unitSuffix = series.unit.isEmpty ? '' : ' ${series.unit}';
+    final c = context.house;
     final latest = series.latestTimestamp;
+    String fmt(double v) => v.toStringAsFixed(1);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 2.15,
-          children: [
-            _StatTile(
-              icon: Icons.show_chart_rounded,
-              color: AppTheme.primary,
-              label: 'Rata-rata',
-              value: '${series.average.toStringAsFixed(1)}$unitSuffix',
-            ),
-            _StatTile(
-              icon: Icons.south_rounded,
-              color: AppTheme.parkingAccent,
-              label: 'Minimum',
-              value: '${series.min.toStringAsFixed(1)}$unitSuffix',
-            ),
-            _StatTile(
-              icon: Icons.north_rounded,
-              color: AppTheme.warning,
-              label: 'Maksimum',
-              value: '${series.max.toStringAsFixed(1)}$unitSuffix',
-            ),
-            _StatTile(
-              icon: Icons.analytics_outlined,
-              color: AppTheme.energyAccent,
-              label: 'Jumlah Data',
-              value: '${series.count} sampel',
-            ),
-          ],
+        Card(
+          child: Column(
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _StatCell(
+                      label: 'Rata-rata',
+                      value: fmt(series.average),
+                      unit: series.unit,
+                    ),
+                    const VerticalDivider(width: 1),
+                    _StatCell(
+                      label: 'Jumlah data',
+                      value: '${series.count}',
+                      unit: 'sampel',
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _StatCell(
+                      label: 'Minimum',
+                      value: fmt(series.min),
+                      unit: series.unit,
+                    ),
+                    const VerticalDivider(width: 1),
+                    _StatCell(
+                      label: 'Maksimum',
+                      value: fmt(series.max),
+                      unit: series.unit,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         if (latest != null) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
-            'Pembaruan terakhir: ${_formatDateTime(latest)}',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+            'Pembaruan terakhir ${_formatDateTime(latest)}',
+            style: TextStyle(
+              fontSize: 12,
+              color: c.textMuted,
+              fontFeatures: tabularFigures,
+            ),
           ),
         ],
       ],
@@ -72,60 +84,51 @@ class StatsSummaryGrid extends StatelessWidget {
   }
 }
 
-class _StatTile extends StatelessWidget {
-  final IconData icon;
-  final Color color;
+class _StatCell extends StatelessWidget {
   final String label;
   final String value;
+  final String unit;
 
-  const _StatTile({
-    required this.icon,
-    required this.color,
+  const _StatCell({
     required this.label,
     required this.value,
+    required this.unit,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final c = context.house;
+    return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: color, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
+            Text(label, style: TextStyle(fontSize: 12, color: c.textMuted)),
+            const SizedBox(height: 4),
+            Text.rich(
+              TextSpan(
+                text: value,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w500,
+                  color: c.textPrimary,
+                  fontFeatures: tabularFigures,
+                ),
                 children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[600],
-                      fontSize: 11.5,
+                  if (unit.isNotEmpty)
+                    TextSpan(
+                      text: ' $unit',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: c.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    value,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
                 ],
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),

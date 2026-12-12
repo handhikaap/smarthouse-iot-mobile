@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/status_chip.dart';
 
-/// Halaman masuk akun dengan desain bersih dan konfigurasi alamat server.
+/// Halaman masuk akun dan konfigurasi alamat server.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -43,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: const Text('Alamat Server Backend'),
+          title: const Text('Alamat server backend'),
           content: TextField(
             controller: controller,
             decoration: InputDecoration(
@@ -83,6 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final serverUrl = context.select<SettingsProvider, String>(
       (s) => s.serverBaseUrl,
     );
+    final c = context.house;
 
     return Scaffold(
       body: SafeArea(
@@ -90,62 +92,53 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 400),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Tanda merek: rumah + lampu indikator, datar satu warna.
                   Center(
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [AppTheme.primaryDeep, AppTheme.primary],
-                        ),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Icon(
-                        Icons.home_work_rounded,
-                        size: 36,
-                        color: Colors.white,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Stack(
+                        children: [
+                          Icon(Icons.home_outlined, size: 48, color: c.textPrimary),
+                          const Positioned(
+                            right: 0,
+                            top: 2,
+                            child: IndicatorLamp(tone: LampTone.on),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   Text(
                     'Smart House 1',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
+                    style: TextStyle(
+                      fontSize: 28,
+                      height: 1.15,
+                      fontWeight: FontWeight.w500,
+                      color: c.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
-                    'Pantau & kendalikan rumah pintar Kelompok 4\ndalam satu genggaman.',
+                    'Pantau dan kendalikan rumah Kelompok 4',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[600],
-                      height: 1.4,
-                    ),
+                    style: TextStyle(fontSize: 15, color: c.textSecondary),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 32),
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.all(20),
                       child: Form(
                         key: _formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              'Masuk ke Akun',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 16),
                             TextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
@@ -162,7 +155,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                             TextFormField(
                               controller: _passwordController,
                               obscureText: _obscurePassword,
@@ -195,18 +188,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             if (auth.error != null) ...[
                               const SizedBox(height: 12),
                               Container(
-                                padding: const EdgeInsets.all(10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.danger.withValues(
-                                    alpha: 0.1,
-                                  ),
+                                  color: c.negative.withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
                                   auth.error!,
-                                  style: const TextStyle(
-                                    color: AppTheme.danger,
-                                    fontWeight: FontWeight.w600,
+                                  style: TextStyle(
+                                    color: c.negative,
+                                    fontWeight: FontWeight.w500,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -214,16 +208,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                             const SizedBox(height: 20),
                             SizedBox(
-                              height: 50,
+                              height: 48,
                               child: FilledButton(
                                 onPressed: auth.isLoading ? null : _submit,
                                 child: auth.isLoading
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 20,
                                         height: 20,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: Colors.white,
+                                          color: c.textMuted,
                                         ),
                                       )
                                     : const Text('Masuk'),
@@ -236,46 +230,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Center(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: _openServerDialog,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.subtleFill(context),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppTheme.cardBorder(context),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.dns_outlined,
-                              size: 16,
-                              color: AppTheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                serverUrl,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 14,
-                              color: Colors.grey[600],
-                            ),
-                          ],
+                    child: TextButton.icon(
+                      onPressed: _openServerDialog,
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.textMuted,
+                        textStyle: const TextStyle(
+                          fontSize: 12,
+                          fontFeatures: tabularFigures,
                         ),
                       ),
+                      icon: const Icon(Icons.dns_outlined, size: 16),
+                      label: Text(serverUrl, overflow: TextOverflow.ellipsis),
                     ),
                   ),
                 ],

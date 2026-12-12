@@ -40,53 +40,54 @@ class _SubsystemDetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.house;
     final dashboardVm = context.watch<DashboardProvider>();
     final detailVm = context.watch<SubsystemDetailProvider>();
 
     final liveStatus = dashboardVm.subsystems
         .where((s) => s.type == type)
         .firstOrNull;
-    final accentColor = (liveStatus?.hasAlert ?? false)
-        ? AppTheme.danger
-        : AppTheme.primary;
+    final lineColor = (liveStatus?.hasAlert ?? false) ? c.negative : c.accent;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(liveStatus?.title ?? 'Detail Subsistem'),
+        title: Text(liveStatus?.title ?? 'Detail subsistem'),
         actions: [
           IconButton(
             tooltip: 'Muat ulang grafik',
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: detailVm.loadHistory,
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (liveStatus != null) ...[
             _LiveMetricsCard(status: liveStatus),
-            const SizedBox(height: 20),
+            const SizedBox(height: 32),
           ],
           Text(
-            'Riwayat & Pengolahan Data',
+            'Riwayat dan pengolahan data',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 8),
-          _PeriodSelector(
-            selected: detailVm.period,
-            onSelected: detailVm.selectPeriod,
-          ),
           const SizedBox(height: 12),
+          _ChipRow(
+            labels: [for (final p in HistoryPeriod.values) p.label.toLowerCase()],
+            selectedIndex: HistoryPeriod.values.indexOf(detailVm.period),
+            onSelected: (i) => detailVm.selectPeriod(HistoryPeriod.values[i]),
+          ),
           if (detailVm.seriesList.length > 1) ...[
-            _SeriesSelector(
-              seriesList: detailVm.seriesList,
+            const SizedBox(height: 8),
+            _ChipRow(
+              labels: [for (final s in detailVm.seriesList) s.parameterName],
               selectedIndex: detailVm.selectedSeriesIndex,
               onSelected: detailVm.selectSeries,
             ),
-            const SizedBox(height: 12),
           ],
-          _buildHistorySection(context, detailVm, accentColor),
+          const SizedBox(height: 12),
+          _buildHistorySection(context, detailVm, lineColor),
         ],
       ),
     );
@@ -95,11 +96,13 @@ class _SubsystemDetailView extends StatelessWidget {
   Widget _buildHistorySection(
     BuildContext context,
     SubsystemDetailProvider vm,
-    Color accentColor,
+    Color lineColor,
   ) {
+    final c = context.house;
+
     if (vm.isLoading) {
       return const SizedBox(
-        height: 240,
+        height: 280,
         child: Center(child: CircularProgressIndicator()),
       );
     }
@@ -107,17 +110,20 @@ class _SubsystemDetailView extends StatelessWidget {
       return Card(
         child: Padding(
           padding: const EdgeInsets.all(20),
-          child: Text(vm.error!),
+          child: Text(vm.error!, style: TextStyle(color: c.textSecondary)),
         ),
       );
     }
 
     final series = vm.currentSeries;
     if (series == null) {
-      return const Card(
+      return Card(
         child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Text('Data historis belum tersedia untuk subsistem ini.'),
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            'Data historis belum tersedia untuk subsistem ini',
+            style: TextStyle(color: c.textSecondary),
+          ),
         ),
       );
     }
@@ -129,51 +135,71 @@ class _SubsystemDetailView extends StatelessWidget {
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${series.parameterName} (${series.unit})',
+                  series.unit.isEmpty
+                      ? series.parameterName
+                      : '${series.parameterName} (${series.unit})',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: 8),
                 HistoryLineChart(
                   series: series,
                   period: vm.period,
-                  color: accentColor,
+                  color: lineColor,
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 32),
         Text(
-          'Statistik (${vm.period.label})',
+          'Statistik ${vm.period.label.toLowerCase()}',
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         StatsSummaryGrid(series: series),
-        const SizedBox(height: 20),
+        const SizedBox(height: 32),
         Text(
-          '5 Pengukuran Terakhir',
+          '5 pengukuran terakhir',
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Card(
           child: Column(
             children: [
               for (var i = 0; i < recentPoints.length; i++) ...[
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.schedule, size: 18),
-                  title: Text(_formatTimestamp(recentPoints[i].timestamp)),
-                  trailing: Text(
-                    '${recentPoints[i].value} ${series.unit}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        _formatTimestamp(recentPoints[i].timestamp),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: c.textSecondary,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${recentPoints[i].value} ${series.unit}'.trim(),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: c.textPrimary,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (i < recentPoints.length - 1) const Divider(height: 1),
+                if (i < recentPoints.length - 1) const Divider(),
               ],
             ],
           ),
@@ -196,98 +222,99 @@ class _LiveMetricsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.house;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Row(
               children: [
-                Text(
-                  'Kondisi Terkini',
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    'Kondisi terkini',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-                Row(
-                  children: [
-                    StatusChip.online(status.isOnline),
-                    if (status.hasAlert) ...[
-                      const SizedBox(width: 6),
-                      const StatusChip(label: 'Bahaya', color: AppTheme.danger),
-                    ],
-                  ],
-                ),
+                if (status.hasAlert) ...[
+                  const StatusChip(label: 'Bahaya', tone: LampTone.alert),
+                  const SizedBox(width: 12),
+                ],
+                StatusChip.online(status.isOnline),
               ],
             ),
-            const Divider(height: 24),
-            for (final m in status.metrics)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(m.label),
-                    Text(
-                      '${m.value} ${m.unit}'.trim(),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              children: [
+                for (final m in status.metrics)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
                     ),
-                  ],
-                ),
-              ),
-          ],
-        ),
+                    child: Row(
+                      children: [
+                        Text(
+                          m.label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${m.value} ${m.unit}'.trim(),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                            fontFeatures: tabularFigures,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _PeriodSelector extends StatelessWidget {
-  final HistoryPeriod selected;
-  final ValueChanged<HistoryPeriod> onSelected;
-
-  const _PeriodSelector({required this.selected, required this.onSelected});
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final p in HistoryPeriod.values)
-          ChoiceChip(
-            label: Text(p.label),
-            selected: p == selected,
-            onSelected: (_) => onSelected(p),
-          ),
-      ],
-    );
-  }
-}
-
-class _SeriesSelector extends StatelessWidget {
-  final List<SensorSeries> seriesList;
+/// Deretan pilihan (periode / parameter) yang bisa digulir mendatar.
+class _ChipRow extends StatelessWidget {
+  final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  const _SeriesSelector({
-    required this.seriesList,
+  const _ChipRow({
+    required this.labels,
     required this.selectedIndex,
     required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      children: [
-        for (var i = 0; i < seriesList.length; i++)
-          ChoiceChip(
-            label: Text(seriesList[i].parameterName),
-            selected: i == selectedIndex,
-            onSelected: (_) => onSelected(i),
-          ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            ChoiceChip(
+              label: Text(labels[i]),
+              selected: i == selectedIndex,
+              onSelected: (_) => onSelected(i),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

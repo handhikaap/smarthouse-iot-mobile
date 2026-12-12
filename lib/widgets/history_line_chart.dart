@@ -1,9 +1,11 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/sensor_history.dart';
 
-/// Grafik garis interaktif dengan arsiran gradasi halus dan garis bantu tipis.
+/// Grafik garis riwayat sensor: satu garis aksen di atas grid redup,
+/// dengan titik pada nilai terakhir sebagai penanda "nyala" saat ini.
 class HistoryLineChart extends StatelessWidget {
   final SensorSeries series;
   final HistoryPeriod period;
@@ -18,12 +20,16 @@ class HistoryLineChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.house;
     final points = series.points;
     if (points.isEmpty) {
-      return const SizedBox(
-        height: 200,
+      return SizedBox(
+        height: 240,
         child: Center(
-          child: Text('Belum ada data pengukuran pada periode ini.'),
+          child: Text(
+            'Belum ada data pada periode ini',
+            style: TextStyle(color: c.textSecondary),
+          ),
         ),
       );
     }
@@ -32,23 +38,25 @@ class HistoryLineChart extends StatelessWidget {
       points.length,
       (i) => FlSpot(i.toDouble(), points[i].value),
     );
-
+    final lastX = spots.last.x;
     final bottomInterval = (points.length / 4).ceilToDouble().clamp(1.0, 100.0);
+    final axisStyle = TextStyle(
+      fontSize: 12,
+      color: c.textMuted,
+      fontFeatures: tabularFigures,
+    );
 
     return SizedBox(
-      height: 220,
+      height: 240,
       child: Padding(
-        padding: const EdgeInsets.only(right: 12, top: 12),
+        padding: const EdgeInsets.only(right: 8, top: 12),
         child: LineChart(
           LineChartData(
             gridData: FlGridData(
               show: true,
               drawVerticalLine: false,
-              getDrawingHorizontalLine: (_) => FlLine(
-                color: Colors.grey.withValues(alpha: 0.2),
-                strokeWidth: 1,
-                dashArray: [4, 4],
-              ),
+              getDrawingHorizontalLine: (_) =>
+                  FlLine(color: c.hairline, strokeWidth: 1),
             ),
             borderData: FlBorderData(show: false),
             titlesData: FlTitlesData(
@@ -66,10 +74,7 @@ class HistoryLineChart extends StatelessWidget {
                     if (value == meta.min || value == meta.max) {
                       return const SizedBox.shrink();
                     }
-                    return Text(
-                      value.toStringAsFixed(0),
-                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
-                    );
+                    return Text(value.toStringAsFixed(0), style: axisStyle);
                   },
                 ),
               ),
@@ -84,13 +89,10 @@ class HistoryLineChart extends StatelessWidget {
                       return const SizedBox.shrink();
                     }
                     return Padding(
-                      padding: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         _formatAxisTime(points[index].timestamp),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey[600],
-                        ),
+                        style: axisStyle,
                       ),
                     );
                   },
@@ -98,19 +100,47 @@ class HistoryLineChart extends StatelessWidget {
               ),
             ),
             lineTouchData: LineTouchData(
+              getTouchedSpotIndicator: (bar, indexes) => indexes
+                  .map(
+                    (_) => TouchedSpotIndicatorData(
+                      FlLine(color: c.textMuted, strokeWidth: 1),
+                      FlDotData(
+                        getDotPainter: (spot, percent, bar, index) =>
+                            FlDotCirclePainter(
+                              radius: 4,
+                              color: color,
+                              strokeWidth: 2,
+                              strokeColor: c.surface,
+                            ),
+                      ),
+                    ),
+                  )
+                  .toList(),
               touchTooltipData: LineTouchTooltipData(
-                tooltipBorderRadius: BorderRadius.circular(10),
+                getTooltipColor: (_) => c.textPrimary,
+                tooltipBorderRadius: BorderRadius.circular(8),
                 getTooltipItems: (touchedSpots) {
                   return touchedSpots.map((spot) {
                     final idx = spot.x.round().clamp(0, points.length - 1);
                     final pt = points[idx];
                     return LineTooltipItem(
-                      '${pt.value} ${series.unit}\n${_formatFullTime(pt.timestamp)}',
-                      const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
+                      '${pt.value} ${series.unit}\n',
+                      TextStyle(
+                        color: c.canvas,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 13,
+                        fontFeatures: tabularFigures,
                       ),
+                      children: [
+                        TextSpan(
+                          text: _formatFullTime(pt.timestamp),
+                          style: TextStyle(
+                            color: c.canvas.withValues(alpha: 0.72),
+                            fontWeight: FontWeight.w400,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     );
                   }).toList();
                 },
@@ -122,19 +152,22 @@ class HistoryLineChart extends StatelessWidget {
                 isCurved: true,
                 preventCurveOverShooting: true,
                 color: color,
-                barWidth: 2.8,
+                barWidth: 2,
                 isStrokeCapRound: true,
-                dotData: const FlDotData(show: false),
+                dotData: FlDotData(
+                  show: true,
+                  checkToShowDot: (spot, _) => spot.x == lastX,
+                  getDotPainter: (spot, percent, bar, index) =>
+                      FlDotCirclePainter(
+                        radius: 4,
+                        color: color,
+                        strokeWidth: 3,
+                        strokeColor: color.withValues(alpha: 0.2),
+                      ),
+                ),
                 belowBarData: BarAreaData(
                   show: true,
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      color.withValues(alpha: 0.24),
-                      color.withValues(alpha: 0.0),
-                    ],
-                  ),
+                  color: color.withValues(alpha: 0.06),
                 ),
               ),
             ],

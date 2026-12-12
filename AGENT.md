@@ -7,7 +7,8 @@ File ini berisi aturan arsitektur, konvensi kode, dan konteks proyek agar setiap
 ## 1. Konteks Proyek
 - **Nama Proyek**: Smart House 1 — Aplikasi Mobile (Kelompok 4, Praktikum Pemrograman IoT, Informatika ITENAS TA 2026/2027).
 - **Target Platform**: Android (APK release untuk pengumpulan). Web/Chrome hanya untuk mempercepat pengembangan UI.
-- **Tech Stack**: Flutter (Dart), `provider` (state management), `dio` (HTTP client), `fl_chart` (grafik historis).
+- **Tech Stack**: Flutter (Dart), `provider` (state management), `supabase_flutter` (backend: auth, database), `fl_chart` (grafik historis).
+- **Backend**: ESP32 → MQTT (HiveMQ Cloud) → bridge Node.js → Supabase ← aplikasi mobile & website. Skema database, bridge, dan kontrak topik MQTT ada di repo `smarthouse-backend` (folder saudara repo ini).
 - **4 Subsistem Hardware**:
   1. `SubsystemType.parking` — Parkiran (Imam & Wiky): slot parkir, palang parkir (Servo 1).
   2. `SubsystemType.laundryLight` — Jemuran & Lampu (Opik & Fikhar): suhu & kelembapan (DHT22), jemuran (Servo 2), LED lampu.
@@ -24,10 +25,11 @@ SmartHouseService (data) -> Provider (state & logika) -> Screen & Widget (UI mur
 ```
 
 ### Aturan Wajib
-1. **Jangan panggil `Dio` / HTTP di `screens/` atau `widgets/`**. Semua komunikasi jaringan wajib berada di dalam implementasi `SmartHouseService` (`lib/services/`).
-2. **Jangan ubah UI atau Provider saat berpindah dari Mock ke Backend**:
-   - Buat file baru `lib/services/api_smart_house_service.dart` yang mengimplementasikan `SmartHouseService` (mengacu ke `docs/API_CONTRACT.md`).
-   - Ganti penyedia service di **satu tempat saja**, yaitu `lib/app.dart` (`Provider<SmartHouseService>`).
+1. **Jangan panggil `Supabase` / HTTP di `screens/` atau `widgets/`**. Semua komunikasi jaringan wajib berada di dalam implementasi `SmartHouseService` (`lib/services/`).
+2. **Jangan ubah UI atau Provider saat mengganti sumber data**:
+   - `lib/services/supabase_smart_house_service.dart` adalah implementasi asli; `mock_smart_house_service.dart` dipakai bila kredensial Supabase tidak diberikan (juga oleh `flutter test`).
+   - Pemilihan service hanya di **satu tempat**, yaitu `lib/app.dart` (`Provider<SmartHouseService>`), berdasarkan `SupabaseConfig.isConfigured`.
+   - Kredensial dibaca dari `--dart-define-from-file=supabase.env.json`; jangan menulis URL/key di kode.
 3. **Pertahankan pemisahan widget**: jika sebuah komponen UI dipakai ulang atau melebihi ~80 baris, pecah ke `lib/widgets/` atau private widget class yang rapi.
 4. **Semua model di `lib/models/` harus immutable (`final`)** dengan `copyWith(...)` bila perlu diperbarui.
 5. **Konsistensi Tema Terang & Gelap**: gunakan warna/border dari `AppTheme` (`AppTheme.cardBorder(context)`, `AppTheme.subtleFill(context)`) atau `Theme.of(context).colorScheme`. Hindari hardcode `Colors.white` / `Colors.black` pada permukaan kartu.
@@ -45,10 +47,10 @@ SmartHouseService (data) -> Provider (state & logika) -> Screen & Widget (UI mur
 ---
 
 ## 4. Prioritas Pekerjaan Berikutnya
-1. **Backend REST API (`ApiSmartHouseService`)**: implementasi seluruh method pada `lib/services/smart_house_service.dart` menggunakan `dio` dengan `baseUrl` dinamis dari `SettingsProvider.serverBaseUrl` dan header `Authorization: Bearer <token>`.
-2. **Persistensi Lokal**: tambahkan `shared_preferences` dan/atau `flutter_secure_storage` untuk menyimpan token login, `serverBaseUrl`, `themeMode`, dan `alertsEnabled`.
+1. **Uji Supabase asli**: jalankan migrasi, bridge, dan simulator dari repo `smarthouse-backend`, lalu verifikasi alur Dashboard, Kontrol (ack/timeout), dan Notifikasi.
+2. **Persistensi Lokal**: tambahkan `shared_preferences` untuk `themeMode` dan `alertsEnabled`. Sesi login sudah disimpan oleh `supabase_flutter`; tinggal memulihkannya saat aplikasi dibuka (`AuthProvider`). Menu "Alamat Server API" tidak dipakai oleh backend Supabase.
 3. **Notifikasi Android**: tambahkan `flutter_local_notifications` (dan opsional FCM) dengan tetap menghormati status `SettingsProvider.alertsEnabled`.
-4. **Pengujian Android**: pastikan `android/app/src/main/AndroidManifest.xml` memiliki `<uses-permission android:name="android.permission.INTERNET"/>` dan uji `flutter build apk --release`.
+4. **Pengujian Android**: izin `INTERNET` sudah ada di `AndroidManifest.xml`; uji `flutter build apk --release --dart-define-from-file=supabase.env.json`.
 
 ---
 

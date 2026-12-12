@@ -20,11 +20,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600)); // proses login selesai
     await tester.pump(const Duration(milliseconds: 700)); // dashboard termuat
 
-    // 2. Pastikan 4 subsistem tampil di Dashboard.
+    // 2. Pastikan 4 subsistem tampil di Dashboard (kartu + lampu panel rumah).
     expect(find.text('Parkiran'), findsOneWidget);
     expect(find.text('Jemuran & Lampu'), findsOneWidget);
-    expect(find.text('Keamanan'), findsOneWidget);
-    expect(find.text('Energi'), findsOneWidget);
+    expect(find.text('Keamanan'), findsNWidgets(2));
+    expect(find.text('Energi'), findsNWidgets(2));
+    expect(find.text('Parkir'), findsOneWidget);
 
     // 3. Pindah ke tab Kontrol dan jalankan perintah manual.
     await tester.tap(find.text('Kontrol'));
@@ -35,27 +36,27 @@ void main() {
     await tester.tap(find.text('Matikan'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Lampu LED Rumah • Matikan'), findsOneWidget);
+    expect(find.text('Lampu LED Rumah · Matikan'), findsOneWidget);
 
     // 4. Pindah ke tab Notifikasi, tandai dibaca, lalu uji sakelar ON/OFF.
     await tester.tap(find.text('Notifikasi'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Notifikasi Aktif'), findsOneWidget);
-    expect(find.text('Dibaca Semua'), findsOneWidget);
-    await tester.tap(find.text('Dibaca Semua'));
+    expect(find.text('Notifikasi aktif'), findsOneWidget);
+    expect(find.text('Tandai dibaca'), findsOneWidget);
+    await tester.tap(find.text('Tandai dibaca'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Belum Dibaca (0)'), findsOneWidget);
+    expect(find.text('Belum dibaca · 0'), findsOneWidget);
 
-    await tester.tap(find.text('Notifikasi Aktif'));
+    await tester.tap(find.text('Notifikasi aktif'));
     await tester.pump();
-    expect(find.text('Notifikasi Dinonaktifkan'), findsOneWidget);
-    await tester.tap(find.text('Notifikasi Dinonaktifkan'));
+    expect(find.text('Notifikasi mati'), findsOneWidget);
+    await tester.tap(find.text('Notifikasi mati'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Notifikasi Aktif'), findsOneWidget);
+    expect(find.text('Notifikasi aktif'), findsOneWidget);
 
     // 5. Pindah ke tab Pengaturan, cek profil & uji Logout.
     await tester.tap(find.text('Pengaturan'));
@@ -63,13 +64,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Handhika Adhitya'), findsOneWidget);
-    expect(find.text('Mode Gelap'), findsOneWidget);
-    expect(find.text('Alamat Server API'), findsOneWidget);
+    expect(find.text('Mode gelap'), findsOneWidget);
+    expect(find.text('Alamat server API'), findsOneWidget);
 
-    await tester.tap(find.text('Keluar dari Akun'));
+    await tester.tap(find.text('Keluar'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Keluar'));
+    expect(find.text('Keluar dari akun?'), findsOneWidget);
+    await tester.tap(find.text('Keluar').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../models/device_control.dart';
 import '../../providers/control_provider.dart';
 import '../../providers/dashboard_provider.dart';
@@ -18,13 +19,14 @@ class ControlScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kontrol & Otomatisasi'),
+        title: const Text('Kontrol'),
         actions: [
           IconButton(
             tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: vm.loadAll,
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _buildBody(context, vm),
@@ -44,29 +46,26 @@ class ControlScreen extends StatelessWidget {
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: vm.loadAll,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Coba lagi'),
             ),
           ],
         ),
       );
     }
 
+    final c = context.house;
+
     return RefreshIndicator(
       onRefresh: vm.loadAll,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Text(
-            'Pengendalian Perangkat',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text('Perangkat', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Menekan tombol aksi manual akan menonaktifkan Mode Otomatis perangkat tersebut.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
+            'Aksi manual akan mematikan mode otomatis perangkat tersebut',
+            style: TextStyle(fontSize: 13, height: 1.4, color: c.textSecondary),
           ),
           const SizedBox(height: 12),
           for (final device in vm.devices) ...[
@@ -80,17 +79,20 @@ class ControlScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
           Text(
-            'Riwayat Controlling',
+            'Riwayat perintah',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           if (vm.logs.isEmpty)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('Belum ada riwayat perintah.'),
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Belum ada riwayat perintah',
+                  style: TextStyle(color: c.textSecondary),
+                ),
               ),
             )
           else
@@ -99,7 +101,7 @@ class ControlScreen extends StatelessWidget {
                 children: [
                   for (var i = 0; i < vm.logs.length; i++) ...[
                     ControlLogTile(log: vm.logs[i]),
-                    if (i < vm.logs.length - 1) const Divider(height: 1),
+                    if (i < vm.logs.length - 1) const Divider(),
                   ],
                 ],
               ),
@@ -160,7 +162,7 @@ class ControlScreen extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(ok ? successMsg : 'Gagal mengirim perintah.'),
+          content: Text(ok ? successMsg : 'Gagal mengirim perintah'),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -175,7 +177,7 @@ class ControlScreen extends StatelessWidget {
     return showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Konfirmasi Perintah'),
+        title: const Text('Konfirmasi perintah'),
         content: Text(
           'Jalankan "$actionText" pada $deviceName?'
           '${wasAuto ? '\n\nPerangkat juga akan berpindah ke Mode Manual.' : ''}',
@@ -187,7 +189,7 @@ class ControlScreen extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text('Ya, Jalankan'),
+            child: const Text('Jalankan'),
           ),
         ],
       ),

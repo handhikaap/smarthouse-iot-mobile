@@ -56,10 +56,11 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 
 ## Tugas Lanjutan (Untuk Edsel / Kolaborasi Berikutnya)
 
-- [ ] **Integrasi REST API Backend**: Buat `lib/services/api_smart_house_service.dart` yang mengimplementasikan `SmartHouseService` menggunakan `dio` (lihat acuan di `docs/API_CONTRACT.md`), lalu ganti 1 baris di `lib/app.dart`.
+- [x] **Integrasi Backend Supabase**: `lib/services/supabase_smart_house_service.dart` mengimplementasikan `SmartHouseService` di atas Supabase. Data sensor masuk lewat MQTT → bridge → Supabase (repo `smarthouse-backend`). Aktif otomatis bila kredensial diberikan saat `flutter run` (lihat langkah 3).
+- [ ] **Uji Backend Asli**: Buat project Supabase, jalankan migrasi & bridge, lalu uji alur lengkap dengan simulator (`npm run simulate` di `smarthouse-backend/bridge`).
 - [ ] **Penyimpanan Lokal Persisten**: Simpan token login, alamat server API, mode gelap, dan preferensi notifikasi memakai `flutter_secure_storage` / `shared_preferences` agar tidak ter-reset saat aplikasi ditutup.
 - [ ] **Notifikasi Sistem Android**: Pasang `flutter_local_notifications` (dan opsional Firebase Cloud Messaging / FCM) agar peringatan bahaya gas/api muncul di *status bar* HP Android.
-- [ ] **Uji di Perangkat Android Asli**: Tes koneksi ke backend laptop/server di jaringan Wi-Fi yang sama dan pastikan izin internet Android (`AndroidManifest.xml`) aktif.
+- [ ] **Uji di Perangkat Android Asli**: Tes koneksi ke Supabase dari HP (izin internet sudah ditambahkan di `AndroidManifest.xml`).
 - [ ] **Uji Integrasi dengan Hardware ESP32**: Dokumentasikan bukti (screenshot/video) perintah dari aplikasi menggerakkan palang, jemuran, lampu, dan sirine.
 - [ ] **Build APK Release**: Bangun `app-release.apk` untuk dikumpulkan.
 
@@ -72,6 +73,7 @@ lib/
 ├─ main.dart                        # Entry point (1 baris menjalankan SmartHouseApp)
 ├─ app.dart                         # MultiProvider, tema, dan auth gate (Login <-> HomeShell)
 ├─ core/
+│   ├─ config/supabase_config.dart  # Kredensial Supabase dari --dart-define
 │   └─ theme/app_theme.dart         # Sistem desain: warna, tipografi, tema terang & gelap
 ├─ models/                          # Cetakan data immutable (DTO)
 │   ├─ auth_session.dart
@@ -81,7 +83,8 @@ lib/
 │   └─ app_notification.dart
 ├─ services/                        # Lapisan sumber data
 │   ├─ smart_house_service.dart     # Kontrak/interface utama (JANGAN dipecah ke UI)
-│   └─ mock_smart_house_service.dart# Data simulasi saat ini
+│   ├─ mock_smart_house_service.dart# Data simulasi (dipakai bila Supabase belum diatur)
+│   └─ supabase_smart_house_service.dart # Data asli dari Supabase
 ├─ providers/                       # State management (ChangeNotifier)
 │   ├─ auth_provider.dart
 │   ├─ settings_provider.dart
@@ -135,6 +138,13 @@ flutter pub get
 ```
 
 ### 3. Menjalankan Aplikasi
+Tanpa pengaturan apa pun, aplikasi memakai **data dummy (Mock)**. Untuk memakai data asli dari Supabase:
+
+1. Salin `supabase.env.example.json` menjadi `supabase.env.json` (file ini tidak ikut ter-commit).
+2. Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` dari Supabase Dashboard → *Project Settings → API Keys* (anon key lama juga bisa).
+3. Tambahkan `--dart-define-from-file=supabase.env.json` ke perintah `flutter run` / `flutter build` di bawah.
+4. Login memakai akun yang dibuat di Supabase Dashboard → *Authentication → Users*.
+
 **Opsi A — Di Chrome (paling cepat untuk cek UI):**
 ```bash
 flutter run -d chrome
@@ -190,11 +200,12 @@ flutter test
 ```
 Untuk membuat file APK Android yang siap diinstal di HP:
 ```bash
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=supabase.env.json
 ```
 Hasil APK tersimpan di `build/app/outputs/flutter-apk/app-release.apk`.
 
 ### 6. Troubleshooting Umum
 - **Perubahan tidak muncul setelah `git pull`**: jalankan `flutter pub get`, lalu lakukan **Hot Restart** (tekan `R` besar di terminal, bukan `r` kecil).
 - **Error Gradle saat pertama kali run di Android**: pastikan koneksi internet aktif karena Gradle perlu mengunduh dependensi Android pertama kali, atau jalankan `flutter clean && flutter pub get`.
-- **HP Android tidak bisa akses backend di laptop (`localhost`)**: gunakan **IP lokal laptop** (cek lewat `ipconfig` di Windows, misal `http://192.168.1.15:8000/api`) dan ubah langsung lewat menu **Pengaturan → Alamat Server API** di dalam aplikasi.
+- **Aplikasi masih menampilkan data dummy**: pastikan `--dart-define-from-file=supabase.env.json` ikut dijalankan dan kedua nilai di file itu terisi. Lakukan *Hot Restart* penuh (stop lalu `flutter run` lagi), karena nilai `--dart-define` hanya terbaca saat build.
+- **Perintah kontrol selalu "Gagal"**: bridge MQTT belum berjalan atau ESP32/simulator tidak membalas ack dalam 10 detik. Cek log bridge di repo `smarthouse-backend`.

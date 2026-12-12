@@ -4,8 +4,8 @@ import '../core/theme/app_theme.dart';
 import '../models/device_control.dart';
 import 'status_chip.dart';
 
-/// Kartu pengendalian satu perangkat dengan kotak ikon berwarna khas,
-/// kotak info mode otomatisasi, dan tombol aksi manual.
+/// Kartu pengendalian satu perangkat: identitas + lampu status,
+/// sakelar mode otomatis, lalu tombol aksi manual.
 class DeviceControlCard extends StatelessWidget {
   final ControllableDevice device;
   final bool isBusy;
@@ -27,153 +27,141 @@ class DeviceControlCard extends StatelessWidget {
         ControlDeviceId.safetyAlarm => Icons.campaign_outlined,
       };
 
-  Color get _deviceAccent => switch (device.id) {
-        ControlDeviceId.parkingGate => AppTheme.parkingAccent,
-        ControlDeviceId.clothesline => AppTheme.laundryAccent,
-        ControlDeviceId.houseLamp => AppTheme.warning,
-        ControlDeviceId.safetyAlarm => AppTheme.danger,
-      };
-
   @override
   Widget build(BuildContext context) {
+    final c = context.house;
     final isDangerDevice =
         device.id == ControlDeviceId.safetyAlarm && device.isActive;
-    final stateColor = isDangerDevice
-        ? AppTheme.danger
-        : (device.isActive ? AppTheme.success : Colors.blueGrey);
-    final iconColor = device.isActive ? _deviceAccent : Colors.blueGrey;
+    final tone = isDangerDevice
+        ? LampTone.alert
+        : (device.isActive ? LampTone.on : LampTone.off);
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(_icon, color: iconColor, size: 22),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(_icon, size: 20, color: c.textMuted),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         device.name,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         device.subsystemTitle,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey[600],
+                        style: TextStyle(fontSize: 13, color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: StatusChip(label: device.currentStateLabel, tone: tone),
+                ),
+              ],
+            ),
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        device.isAutoMode ? 'Mode otomatis' : 'Mode manual',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        device.automationRule,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: c.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                StatusChip(label: device.currentStateLabel, color: stateColor),
+                const SizedBox(width: 8),
+                Switch(
+                  value: device.isAutoMode,
+                  onChanged: isBusy ? null : onToggleAutoMode,
+                ),
               ],
             ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppTheme.subtleFill(context),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: isBusy
+                ? Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: c.raised,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
-                          device.isAutoMode ? 'Mode Otomatis' : 'Mode Manual',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                          ),
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(width: 8),
                         Text(
-                          device.automationRule,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: Colors.grey[600], height: 1.3),
+                          'Mengirim perintah ke perangkat',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: c.textSecondary,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Switch(
-                    value: device.isAutoMode,
-                    onChanged: isBusy ? null : onToggleAutoMode,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (isBusy)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Mengirim perintah ke perangkat...',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 44,
-                      child: FilledButton(
-                        onPressed: device.isActive
-                            ? null
-                            : () => onTriggerAction(true),
-                        child: Text(device.actionOnLabel),
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: device.isActive
+                              ? null
+                              : () => onTriggerAction(true),
+                          child: Text(device.actionOnLabel),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: SizedBox(
-                      height: 44,
-                      child: OutlinedButton(
-                        onPressed: !device.isActive
-                            ? null
-                            : () => onTriggerAction(false),
-                        child: Text(device.actionOffLabel),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: !device.isActive
+                              ? null
+                              : () => onTriggerAction(false),
+                          child: Text(device.actionOffLabel),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

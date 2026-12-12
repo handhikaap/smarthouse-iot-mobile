@@ -1,239 +1,365 @@
 import 'package:flutter/material.dart';
 
-/// Sistem desain Smart House 1: palet warm-stone + deep-emerald dengan
-/// garis tepi halus (hairline border) agar terasa modern dan bersih.
+/// Sistem desain Smart House 1.
+///
+/// Arah: panel listrik rumah. Permukaan batu hangat yang tenang, emerald
+/// dipakai seperti lampu indikator: hanya untuk aksi utama, pilihan aktif,
+/// dan status "menyala". Semua warna diambil lewat [HouseColors] agar
+/// light & dark mode selalu konsisten.
 class AppTheme {
   AppTheme._();
 
-  // Warna inti merek
-  static const Color primary = Color(0xFF1F6E5C);
-  static const Color primaryDeep = Color(0xFF143D34);
-  static const Color danger = Color(0xFFD92D20);
-  static const Color warning = Color(0xFFD97706);
-  static const Color success = Color(0xFF15803D);
+  // Aksen merek (emerald)
+  static const Color _accentLight = Color(0xFF1F6E5C);
+  static const Color _accentDark = Color(0xFF4DB89C);
 
-  // Warna aksen per subsistem
-  static const Color parkingAccent = Color(0xFF3B5BDB);
-  static const Color laundryAccent = Color(0xFFD97706);
-  static const Color safetyAccent = Color(0xFF0F766E);
-  static const Color energyAccent = Color(0xFF15803D);
+  static const HouseColors _lightColors = HouseColors(
+    canvas: Color(0xFFF7F4EE),
+    surface: Color(0xFFFDFBF7),
+    raised: Color(0xFFEFE9DF),
+    hairline: Color(0x141F1B16),
+    textPrimary: Color(0xFF1F1B16),
+    textSecondary: Color(0xFF5E554A),
+    textMuted: Color(0xFF7B7266),
+    accent: _accentLight,
+    onAccent: Color(0xFFFFFFFF),
+    positive: Color(0xFF16A34A),
+    negative: Color(0xFFDC2626),
+    caution: Color(0xFFB45309),
+  );
 
-  // Permukaan & garis tepi Light Mode
-  static const Color lightCanvas = Color(0xFFF6F5F0);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSubtleFill = Color(0xFFF2F1EC);
-  static const Color lightBorder = Color(0xFFE5E3DA);
+  static const HouseColors _darkColors = HouseColors(
+    canvas: Color(0xFF161513),
+    surface: Color(0xFF1C1A18),
+    raised: Color(0xFF262421),
+    hairline: Color(0x14EFE9DE),
+    textPrimary: Color(0xFFEFE9DE),
+    textSecondary: Color(0xFFAAA398),
+    textMuted: Color(0xFF8A847A),
+    accent: _accentDark,
+    onAccent: Color(0xFF12110F),
+    positive: Color(0xFF4CC38A),
+    negative: Color(0xFFE5484D),
+    caution: Color(0xFFE0A43A),
+  );
 
-  // Permukaan & garis tepi Dark Mode
-  static const Color darkCanvas = Color(0xFF101315);
-  static const Color darkSurface = Color(0xFF181C20);
-  static const Color darkSubtleFill = Color(0xFF21262C);
-  static const Color darkBorder = Color(0xFF2B3138);
+  static ThemeData get light => _build(Brightness.light, _lightColors);
+  static ThemeData get dark => _build(Brightness.dark, _darkColors);
 
-  static Color cardBorder(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkBorder
-          : lightBorder;
-
-  static Color subtleFill(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkSubtleFill
-          : lightSubtleFill;
-
-  static ThemeData get light {
+  static ThemeData _build(Brightness brightness, HouseColors c) {
+    final isDark = brightness == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: primary,
-      primary: primary,
-      surface: lightSurface,
+      seedColor: _accentLight,
+      brightness: brightness,
+    ).copyWith(
+      primary: c.accent,
+      onPrimary: c.onAccent,
+      surface: c.surface,
+      onSurface: c.textPrimary,
+      onSurfaceVariant: c.textSecondary,
+      surfaceContainerLow: c.surface,
+      surfaceContainerHigh: c.raised,
+      outline: c.hairline,
+      outlineVariant: c.hairline,
+      error: c.negative,
     );
 
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: lightCanvas,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: lightCanvas,
+    );
+
+    final text = base.textTheme
+        .apply(bodyColor: c.textPrimary, displayColor: c.textPrimary)
+        .copyWith(
+          titleLarge: base.textTheme.titleLarge?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w500,
+            color: c.textPrimary,
+          ),
+          titleMedium: base.textTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            color: c.textPrimary,
+          ),
+          titleSmall: base.textTheme.titleSmall?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: c.textSecondary,
+          ),
+          bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 15),
+          bodyMedium: base.textTheme.bodyMedium?.copyWith(
+            fontSize: 14,
+            height: 1.4,
+          ),
+          bodySmall: base.textTheme.bodySmall?.copyWith(
+            fontSize: 12,
+            color: c.textMuted,
+          ),
+          labelLarge: base.textTheme.labelLarge?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        );
+
+    // Tombol utama: di light mode emerald, di dark mode off-white dari ramp
+    // dengan teks gelap (kontras emerald + teks putih di dark kurang dari 4.5:1).
+    final primaryFill = isDark ? c.textPrimary : c.accent;
+    final onPrimaryFill = isDark ? c.canvas : c.onAccent;
+
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: c.canvas,
+      textTheme: text,
+      extensions: [c],
+      appBarTheme: AppBarTheme(
+        backgroundColor: c.canvas,
+        foregroundColor: c.textPrimary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
+        titleSpacing: 16,
         titleTextStyle: TextStyle(
-          color: Color(0xFF18201E),
+          color: c.textPrimary,
           fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
+          fontWeight: FontWeight.w500,
         ),
+        iconTheme: IconThemeData(color: c.textSecondary, size: 20),
+        actionsIconTheme: IconThemeData(color: c.textSecondary, size: 20),
       ),
+      iconTheme: IconThemeData(color: c.textMuted, size: 20),
       cardTheme: CardThemeData(
-        color: lightSurface,
+        color: c.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: lightBorder, width: 1),
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.hairline),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: c.textMuted,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        horizontalTitleGap: 12,
+        minVerticalPadding: 12,
+        titleTextStyle: TextStyle(
+          color: c.textPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+        subtitleTextStyle: TextStyle(
+          color: c.textSecondary,
+          fontSize: 13,
+          height: 1.4,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: lightSubtleFill,
+        fillColor: c.raised,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 15,
+          vertical: 16,
         ),
+        labelStyle: TextStyle(color: c.textSecondary),
+        prefixIconColor: c.textMuted,
+        suffixIconColor: c.textMuted,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: lightBorder),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: c.hairline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: primary, width: 1.6),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: c.negative),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: c.negative, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: Colors.white,
+          backgroundColor: primaryFill,
+          foregroundColor: onPrimaryFill,
+          disabledBackgroundColor: c.raised,
+          disabledForegroundColor: c.textMuted,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          minimumSize: const Size(64, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: controlShape,
+          textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          side: const BorderSide(color: lightBorder),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          foregroundColor: c.textPrimary,
+          disabledForegroundColor: c.textMuted,
+          minimumSize: const Size(64, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: controlShape,
+          side: BorderSide(color: c.hairline),
+          textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: c.accent,
+          shape: controlShape,
+          textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: lightSurface,
-        selectedColor: primary.withValues(alpha: 0.14),
-        side: const BorderSide(color: lightBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        backgroundColor: c.surface,
+        selectedColor: c.accent.withValues(alpha: isDark ? 0.18 : 0.12),
+        disabledColor: c.raised,
+        side: BorderSide(color: c.hairline),
+        showCheckmark: false,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        labelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? c.accent
+                : c.textSecondary,
+          ),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : c.hairline,
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: lightSurface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: primary.withValues(alpha: 0.14),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? primary : const Color(0xFF6B7280),
-          );
-        }),
-      ),
-      dividerTheme: const DividerThemeData(color: lightBorder, thickness: 1),
-    );
-  }
-
-  static ThemeData get dark {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: primary,
-      brightness: Brightness.dark,
-      primary: const Color(0xFF34A087),
-      surface: darkSurface,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: darkCanvas,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: darkCanvas,
+        backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false,
+        height: 64,
+        indicatorColor: c.accent.withValues(alpha: isDark ? 0.18 : 0.12),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 22,
+            color: states.contains(WidgetState.selected)
+                ? c.accent
+                : c.textMuted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? c.textPrimary
+                : c.textMuted,
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         titleTextStyle: TextStyle(
-          color: Color(0xFFF3F4F6),
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
+          color: c.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w500,
+        ),
+        contentTextStyle: TextStyle(
+          color: c.textSecondary,
+          fontSize: 14,
+          height: 1.4,
         ),
       ),
-      cardTheme: CardThemeData(
-        color: darkSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: darkBorder, width: 1),
-        ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: c.textPrimary,
+        contentTextStyle: TextStyle(color: c.canvas, fontSize: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: darkSubtleFill,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 15,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: darkBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF34A087), width: 1.6),
-        ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accent),
+      dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
+      badgeTheme: BadgeThemeData(
+        backgroundColor: c.negative,
+        textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF2B8A74),
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          side: const BorderSide(color: darkBorder),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: darkSurface,
-        selectedColor: const Color(0xFF34A087).withValues(alpha: 0.22),
-        side: const BorderSide(color: darkBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: darkSurface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFF34A087).withValues(alpha: 0.20),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? const Color(0xFF5EEAD4)
-                : const Color(0xFF9CA3AF),
-          );
-        }),
-      ),
-      dividerTheme: const DividerThemeData(color: darkBorder, thickness: 1),
     );
   }
 }
+
+/// Warna peran (role) Smart House. Ambil dengan `context.house`.
+@immutable
+class HouseColors extends ThemeExtension<HouseColors> {
+  final Color canvas;
+  final Color surface;
+  final Color raised;
+  final Color hairline;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color accent;
+  final Color onAccent;
+  final Color positive;
+  final Color negative;
+  final Color caution;
+
+  const HouseColors({
+    required this.canvas,
+    required this.surface,
+    required this.raised,
+    required this.hairline,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.accent,
+    required this.onAccent,
+    required this.positive,
+    required this.negative,
+    required this.caution,
+  });
+
+  @override
+  HouseColors copyWith() => this;
+
+  @override
+  HouseColors lerp(ThemeExtension<HouseColors>? other, double t) {
+    if (other is! HouseColors) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return HouseColors(
+      canvas: l(canvas, other.canvas),
+      surface: l(surface, other.surface),
+      raised: l(raised, other.raised),
+      hairline: l(hairline, other.hairline),
+      textPrimary: l(textPrimary, other.textPrimary),
+      textSecondary: l(textSecondary, other.textSecondary),
+      textMuted: l(textMuted, other.textMuted),
+      accent: l(accent, other.accent),
+      onAccent: l(onAccent, other.onAccent),
+      positive: l(positive, other.positive),
+      negative: l(negative, other.negative),
+      caution: l(caution, other.caution),
+    );
+  }
+}
+
+extension HouseColorsX on BuildContext {
+  HouseColors get house => Theme.of(this).extension<HouseColors>()!;
+}
+
+/// Angka selalu tabular agar kolom nilai tidak bergeser.
+const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];

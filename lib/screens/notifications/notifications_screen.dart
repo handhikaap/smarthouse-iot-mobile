@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/notification_tile.dart';
@@ -22,14 +23,15 @@ class NotificationsScreen extends StatelessWidget {
           if (settings.alertsEnabled && vm.unreadCount > 0)
             TextButton(
               onPressed: vm.markAllAsRead,
-              child: const Text('Dibaca Semua'),
+              child: const Text('Tandai dibaca'),
             ),
           if (settings.alertsEnabled)
             IconButton(
               tooltip: 'Muat ulang',
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh_rounded),
               onPressed: vm.refresh,
             ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _buildBody(context, vm, settings),
@@ -53,20 +55,50 @@ class NotificationsScreen extends StatelessWidget {
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: vm.refresh,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Coba lagi'),
             ),
           ],
         ),
       );
     }
 
+    final c = context.house;
     final items = vm.notifications;
+
+    Widget emptyState(IconData icon, String title, [String? body]) => Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: Column(
+              children: [
+                Icon(icon, size: 32, color: c.textMuted),
+                const SizedBox(height: 12),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    color: c.textPrimary,
+                  ),
+                ),
+                if (body != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    body,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: c.textSecondary),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
 
     return RefreshIndicator(
       onRefresh: vm.refresh,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Card(
             child: SwitchListTile(
@@ -76,57 +108,35 @@ class NotificationsScreen extends StatelessWidget {
                     : Icons.notifications_off_outlined,
               ),
               title: Text(
-                settings.alertsEnabled
-                    ? 'Notifikasi Aktif'
-                    : 'Notifikasi Dinonaktifkan',
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                settings.alertsEnabled ? 'Notifikasi aktif' : 'Notifikasi mati',
               ),
               subtitle: Text(
                 settings.alertsEnabled
-                    ? 'Peringatan bahaya & badge merah aktif'
-                    : 'Mode senyap: peringatan baru dijeda sementara',
+                    ? 'Peringatan bahaya dan badge merah aktif'
+                    : 'Mode senyap, peringatan baru dijeda',
               ),
               value: settings.alertsEnabled,
               onChanged: settings.setAlertsEnabled,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
           if (!settings.alertsEnabled)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.notifications_paused_outlined,
-                      size: 44,
-                      color: Colors.grey[500],
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Notifikasi sedang dimatikan.',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Aktifkan sakelar di atas jika ingin menerima peringatan sensor lagi.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
+            emptyState(
+              Icons.notifications_paused_outlined,
+              'Notifikasi sedang dimatikan',
+              'Nyalakan sakelar di atas untuk menerima peringatan sensor lagi',
             )
           else ...[
-            Wrap(
-              spacing: 8,
+            Row(
               children: [
                 ChoiceChip(
                   label: const Text('Semua'),
                   selected: !vm.onlyUnread,
                   onSelected: (_) => vm.setOnlyUnread(false),
                 ),
+                const SizedBox(width: 8),
                 ChoiceChip(
-                  label: Text('Belum Dibaca (${vm.unreadCount})'),
+                  label: Text('Belum dibaca · ${vm.unreadCount}'),
                   selected: vm.onlyUnread,
                   onSelected: (_) => vm.setOnlyUnread(true),
                 ),
@@ -134,25 +144,11 @@ class NotificationsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (items.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.notifications_none,
-                        size: 40,
-                        color: Colors.grey[500],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        vm.onlyUnread
-                            ? 'Tidak ada notifikasi yang belum dibaca.'
-                            : 'Belum ada riwayat notifikasi.',
-                      ),
-                    ],
-                  ),
-                ),
+              emptyState(
+                Icons.notifications_none_rounded,
+                vm.onlyUnread
+                    ? 'Semua notifikasi sudah dibaca'
+                    : 'Belum ada notifikasi',
               )
             else
               for (final item in items) ...[
@@ -169,7 +165,7 @@ class NotificationsScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
               ],
           ],
         ],

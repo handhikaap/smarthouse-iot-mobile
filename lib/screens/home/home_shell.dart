@@ -41,7 +41,7 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(index: safeIndex, children: _pages),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: AppTheme.cardBorder(context))),
+          border: Border(top: BorderSide(color: context.house.hairline)),
         ),
         child: NavigationBar(
           selectedIndex: safeIndex,

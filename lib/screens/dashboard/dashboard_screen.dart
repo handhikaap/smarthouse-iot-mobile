@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../providers/auth_provider.dart';
+import '../../models/subsystem_status.dart';
 import '../../providers/dashboard_provider.dart';
 import '../../widgets/alert_banner.dart';
+import '../../widgets/status_chip.dart';
 import '../../widgets/subsystem_card.dart';
 import '../subsystem_detail/subsystem_detail_screen.dart';
 
@@ -14,26 +15,10 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<DashboardProvider>();
-    final userName = context.select<AuthProvider, String?>(
-      (a) => a.user?.name,
-    );
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Smart House 1'),
-            if (userName != null)
-              Text(
-                'Halo, ${userName.split(' ').first}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey[600],
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-          ],
-        ),
+        title: const Text('Smart House 1'),
         actions: [
           IconButton(
             tooltip: 'Muat ulang',
@@ -60,66 +45,59 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: vm.refresh,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Coba lagi'),
             ),
           ],
         ),
       );
     }
 
-    final hasAlerts = vm.alerts.isNotEmpty;
+    final c = context.house;
+
+    void openDetail(SubsystemType type) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => SubsystemDetailScreen(type: type)),
+      );
+    }
 
     return RefreshIndicator(
       onRefresh: vm.refresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          _HomeHeroBanner(
+          _HousePanel(
+            subsystems: vm.subsystems,
             onlineCount: vm.onlineCount,
-            totalCount: vm.subsystems.length,
-            hasAlerts: hasAlerts,
             lastUpdatedText: vm.lastUpdated != null
                 ? _formatClock(vm.lastUpdated!)
                 : '--:--:--',
+            onOpen: openDetail,
           ),
-          if (hasAlerts) ...[
-            const SizedBox(height: 14),
+          if (vm.alerts.isNotEmpty) ...[
+            const SizedBox(height: 12),
             AlertBanner(titles: vm.alerts.map((s) => s.title).toList()),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 32),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                'SUBSISTEM RUMAH',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  letterSpacing: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.grey[600],
-                ),
+                'Subsistem',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
+              const Spacer(),
               Text(
-                'Ketuk kartu untuk grafik',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                'Ketuk untuk melihat grafik',
+                style: TextStyle(fontSize: 12, color: c.textMuted),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           for (final s in vm.subsystems) ...[
-            SubsystemCard(
-              status: s,
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SubsystemDetailScreen(type: s.type),
-                  ),
-                );
-              },
-            ),
+            SubsystemCard(status: s, onTap: () => openDetail(s.type)),
             const SizedBox(height: 12),
           ],
         ],
@@ -133,108 +111,87 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-class _HomeHeroBanner extends StatelessWidget {
+/// Panel rumah: kalimat status di atas, lalu deretan lampu indikator
+/// per subsistem seperti barisan MCB di kotak panel listrik.
+class _HousePanel extends StatelessWidget {
+  final List<SubsystemStatus> subsystems;
   final int onlineCount;
-  final int totalCount;
-  final bool hasAlerts;
   final String lastUpdatedText;
+  final ValueChanged<SubsystemType> onOpen;
 
-  const _HomeHeroBanner({
+  const _HousePanel({
+    required this.subsystems,
     required this.onlineCount,
-    required this.totalCount,
-    required this.hasAlerts,
     required this.lastUpdatedText,
+    required this.onOpen,
   });
+
+  String get _headline {
+    final alerts = subsystems.where((s) => s.hasAlert).toList();
+    if (alerts.isNotEmpty) {
+      return '${alerts.map((s) => s.title).join(', ')} perlu dicek';
+    }
+    final offline = subsystems.length - onlineCount;
+    if (offline > 0) return '$offline subsistem offline';
+    return 'Semua sistem normal';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppTheme.primaryDeep, AppTheme.primary],
-        ),
-        borderRadius: BorderRadius.circular(24),
+    final c = context.house;
+    final hasAlert = subsystems.any((s) => s.hasAlert);
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: c.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _headline,
+                  style: TextStyle(
+                    fontSize: 24,
+                    height: 1.2,
+                    fontWeight: FontWeight.w500,
+                    color: hasAlert ? c.negative : c.textPrimary,
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(20),
+                const SizedBox(height: 8),
+                Text(
+                  '$onlineCount dari ${subsystems.length} online · '
+                  'diperbarui $lastUpdatedText',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: c.textMuted,
+                    fontFeatures: tabularFigures,
+                  ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: hasAlerts
-                            ? const Color(0xFFFCA5A5)
-                            : const Color(0xFF6EE7B7),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      hasAlerts ? 'Perlu Perhatian' : 'Sistem Normal',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                'Update: $lastUpdatedText',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 12,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Ringkasan Rumah',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
+              ],
             ),
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _HeroStatBox(
-                  label: 'Perangkat Aktif',
-                  value: '$onlineCount/$totalCount online',
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _HeroStatBox(
-                  label: 'Kondisi Keamanan',
-                  value: hasAlerts ? 'Waspada' : 'Aman',
-                ),
-              ),
-            ],
+          const Divider(),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < subsystems.length; i++) ...[
+                  if (i > 0) const VerticalDivider(width: 1),
+                  Expanded(
+                    child: _LampCell(
+                      status: subsystems[i],
+                      onTap: () => onOpen(subsystems[i].type),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),
@@ -242,40 +199,57 @@ class _HomeHeroBanner extends StatelessWidget {
   }
 }
 
-class _HeroStatBox extends StatelessWidget {
-  final String label;
-  final String value;
+class _LampCell extends StatelessWidget {
+  final SubsystemStatus status;
+  final VoidCallback onTap;
 
-  const _HeroStatBox({required this.label, required this.value});
+  const _LampCell({required this.status, required this.onTap});
+
+  String get _shortName => switch (status.type) {
+        SubsystemType.parking => 'Parkir',
+        SubsystemType.laundryLight => 'Jemuran',
+        SubsystemType.safety => 'Keamanan',
+        SubsystemType.energy => 'Energi',
+      };
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.78),
-              fontSize: 11.5,
+    final c = context.house;
+    final tone = status.hasAlert
+        ? LampTone.alert
+        : (status.isOnline ? LampTone.on : LampTone.off);
+    final stateText = status.hasAlert
+        ? 'Bahaya'
+        : (status.isOnline ? 'Online' : 'Offline');
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+        child: Column(
+          children: [
+            IndicatorLamp(tone: tone, size: 10),
+            const SizedBox(height: 8),
+            Text(
+              _shortName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+            const SizedBox(height: 4),
+            Text(
+              stateText,
+              style: TextStyle(
+                fontSize: 12,
+                color: tone == LampTone.alert ? c.negative : c.textMuted,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

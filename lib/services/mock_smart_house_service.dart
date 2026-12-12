@@ -163,7 +163,7 @@ class MockSmartHouseService implements SmartHouseService {
     if (gas > 230) {
       _pushAlertWithCooldown(
         key: 'high_gas',
-        title: 'Peringatan Kadar Gas Tinggi!',
+        title: 'Kadar gas tinggi',
         message: 'Sensor keamanan membaca kadar gas $gas ppm (> 230 ppm).',
         subsystemType: SubsystemType.safety,
         severity: NotificationSeverity.critical,
