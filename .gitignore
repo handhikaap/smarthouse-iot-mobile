@@ -63,3 +63,10 @@ supabase.env.json
 # Hasil generate tool lokal (knowledge graph graphify, setting lokal Claude Code)
 graphify-out/
 .claude/settings.local.json
+
+# Backend (bridge Node.js & Supabase CLI)
+node_modules/
+backend/**/.env.*
+!backend/**/.env.example
+backend/supabase/.temp/
+*.log
