@@ -18,11 +18,50 @@ function numberOr(name: string, fallback: number): number {
   return value;
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+/**
+ * Broker di internet wajib TLS (mqtts:// atau wss://) dan username/password.
+ * Tanpa itu, siapa pun yang tahu atau menebak topik `smarthouse/{house}/...`
+ * dapat memalsukan sensor dan menggerakkan aktuator. Broker lokal
+ * (localhost) dikecualikan; ALLOW_INSECURE_MQTT=true hanya untuk demo.
+ */
+function checkBrokerSecurity(url: string, username?: string, password?: string) {
+  if (process.env.ALLOW_INSECURE_MQTT?.trim() === 'true') {
+    console.warn('[mqtt] PERINGATAN: ALLOW_INSECURE_MQTT=true, pemeriksaan keamanan broker dilewati.');
+    return;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(`MQTT_URL bukan URL yang valid: "${url}"`);
+  }
+  if (LOCAL_HOSTS.has(parsed.hostname)) return;
+
+  if (parsed.protocol !== 'mqtts:' && parsed.protocol !== 'wss:') {
+    throw new Error(
+      `MQTT_URL "${parsed.protocol}//${parsed.host}" tidak terenkripsi. Broker di internet wajib mqtts:// ` +
+        '(mis. HiveMQ Cloud port 8883). Untuk demo saja, setel ALLOW_INSECURE_MQTT=true.',
+    );
+  }
+  if (!username || !password) {
+    throw new Error(
+      'MQTT_USERNAME dan MQTT_PASSWORD wajib diisi untuk broker di internet, agar hanya perangkat rumah ' +
+        'yang bisa publish. Untuk demo saja, setel ALLOW_INSECURE_MQTT=true.',
+    );
+  }
+}
+
 export function mqttConfig() {
+  const url = required('MQTT_URL');
+  const username = process.env.MQTT_USERNAME?.trim() || undefined;
+  const password = process.env.MQTT_PASSWORD?.trim() || undefined;
+  checkBrokerSecurity(url, username, password);
   return {
-    url: required('MQTT_URL'),
-    username: process.env.MQTT_USERNAME?.trim() || undefined,
-    password: process.env.MQTT_PASSWORD?.trim() || undefined,
+    url,
+    username,
+    password,
     houseId: process.env.HOUSE_ID?.trim() || 'house1',
   };
 }

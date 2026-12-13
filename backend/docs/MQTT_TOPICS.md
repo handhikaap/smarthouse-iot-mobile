@@ -15,6 +15,8 @@ Acuan untuk tim hardware (firmware ESP32) dan backend. Semua payload berupa **JS
 `{subsystem}`: `parking`, `laundry_light`, `safety`, `energy`
 `{device}`: `parking_gate`, `clothesline`, `house_lamp`, `safety_alarm`
 
+**Keamanan koneksi (wajib):** sambungkan ke broker HiveMQ Cloud lewat TLS (port `8883`, `WiFiClientSecure`) dengan username/password milik subsistem Anda sendiri — minta ke tim backend. Jangan memakai broker publik tanpa login seperti `broker.hivemq.com`: siapa pun bisa mengirim perintah ke aktuator Anda. Ack hanya diterima dari topik perangkat yang menerima perintahnya.
+
 ---
 
 ## 1. Telemetri (tiap 2–10 detik)
@@ -42,7 +44,11 @@ Saat `connect`, setel **Last Will**: topik `.../{subsystem}/status`, payload `of
 Jika ESP32 mati/putus, broker otomatis mengirim `offline`. Sebagai cadangan, bridge juga menandai offline bila tidak ada telemetri selama 60 detik.
 
 ```cpp
-// PubSubClient
+// PubSubClient di atas WiFiClientSecure (TLS), port 8883
+WiFiClientSecure net;
+net.setCACert(HIVEMQ_ROOT_CA);   // sertifikat root CA broker
+PubSubClient client(net);
+client.setServer("<cluster>.s1.eu.hivemq.cloud", 8883);
 client.connect(clientId, user, pass, "smarthouse/house1/safety/status", 1, true, "offline");
 client.publish("smarthouse/house1/safety/status", "online", true);
 ```

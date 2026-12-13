@@ -63,6 +63,8 @@ function serialize(key: string, task: () => Promise<void>): Promise<void> {
   return next;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -137,8 +139,21 @@ function devicePatch(data: Record<string, unknown>) {
 
 async function handleAck(device: DeviceId, data: Record<string, unknown>) {
   const commandId = typeof data.command_id === 'string' ? data.command_id : null;
-  if (!commandId) {
-    log(`[ack] ${device}: command_id tidak ada, diabaikan`);
+  if (!commandId || !UUID_PATTERN.test(commandId)) {
+    log(`[ack] ${device}: command_id tidak ada atau tidak valid, diabaikan`);
+    return;
+  }
+  // Ack hanya sah dari topik perangkat pemilik perintah: dengan izin topik per
+  // kredensial di broker, ESP32 parkir tidak bisa meng-ack perintah lampu.
+  const { data: command, error: commandError } = await supabase
+    .from('device_commands')
+    .select('id')
+    .eq('id', commandId)
+    .eq('device_id', device)
+    .maybeSingle();
+  if (commandError) throw commandError;
+  if (!command) {
+    log(`[ack] ${device}: perintah ${commandId} bukan milik perangkat ini, diabaikan`);
     return;
   }
   clearCommandTimer(commandId);

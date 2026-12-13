@@ -46,6 +46,18 @@ class SupabaseSmartHouseService implements SmartHouseService {
     if (user == null || session == null) {
       throw Exception('Login gagal. Coba lagi.');
     }
+
+    final bool member;
+    try {
+      member = await _isHouseMember(user.id);
+    } on PostgrestException catch (e) {
+      await _client.auth.signOut();
+      throw Exception('Gagal memeriksa keanggotaan rumah: ${e.message}');
+    }
+    if (!member) {
+      await _client.auth.signOut();
+      throw Exception(_notMemberMessage);
+    }
     return _accountFor(user, session.accessToken);
   }
 
@@ -55,7 +67,30 @@ class SupabaseSmartHouseService implements SmartHouseService {
   Future<UserAccount?> restoreSession() async {
     final session = _client.auth.currentSession;
     if (session == null) return null;
+    try {
+      if (!await _isHouseMember(session.user.id)) {
+        // Keanggotaan dicabut sejak login terakhir: kembali ke halaman Login.
+        await _client.auth.signOut();
+        return null;
+      }
+    } catch (_) {
+      // Tanpa internet: tetap masuk; data tetap dijaga RLS di server.
+    }
     return _accountFor(session.user, session.accessToken);
+  }
+
+  static const _notMemberMessage =
+      'Akun ini belum terdaftar sebagai anggota rumah. Hubungi admin kelompok.';
+
+  /// Penegak aturan sebenarnya adalah RLS di database (`house_members`);
+  /// pemeriksaan ini agar akun non-anggota mendapat pesan yang jelas.
+  Future<bool> _isHouseMember(String userId) async {
+    final row = await _client
+        .from('house_members')
+        .select('user_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+    return row != null;
   }
 
   Future<UserAccount> _accountFor(User user, String accessToken) async {

@@ -29,18 +29,34 @@ ESP32 ──MQTT──► HiveMQ Cloud ◄──MQTT── bridge (Node.js, fold
 
 ### 1. Supabase
 1. Buat project di [supabase.com](https://supabase.com) (gratis).
-2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*.
+2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*, lalu `supabase/migrations/20261213000000_house_members.sql` → *Run*.
 3. (Opsional) jalankan juga `supabase/seed_demo_history.sql`.
-4. **Authentication → Users → Add user** → buat akun untuk tiap anggota (centang *Auto Confirm User*).
+4. **Authentication → Sign In / Providers → "Allow new users to sign up" = OFF** (wajib). Publishable key ikut terbawa di APK/web, jadi tanpa ini siapa pun bisa mendaftar sendiri.
+5. **Authentication → Users → Add user** → buat akun untuk tiap anggota (centang *Auto Confirm User*).
    Nama yang tampil di aplikasi: isi *User Metadata* `{"name": "Handhika Adhitya"}` saat membuat user, atau ubah kolom `name` di tabel `profiles`.
-5. **Project Settings → API Keys**: catat *Project URL*, *publishable key* (untuk app & web), dan *secret / service_role key* (hanya untuk bridge).
+6. **Daftarkan sebagai anggota rumah** (SQL Editor) — akun yang belum terdaftar tidak bisa membaca data atau mengirim perintah:
+   ```sql
+   insert into public.house_members (user_id)
+   select id from auth.users where email = 'nama@contoh.com';
+   ```
+7. **Project Settings → API Keys**: catat *Project URL*, *publishable key* (untuk app & web), dan *secret / service_role key* (hanya untuk bridge).
 
 ### 2. Broker MQTT (HiveMQ Cloud)
 1. Daftar di [hivemq.com/mqtt/cloud-broker](https://www.hivemq.com/mqtt/cloud-broker/) → buat cluster *Serverless* (gratis).
-2. **Access Management** → buat kredensial: satu untuk bridge, satu per ESP32.
-3. Catat host cluster (mis. `abc123.s1.eu.hivemq.cloud`), port TLS `8883`.
+2. **Access Management** → buat kredensial: satu untuk bridge, satu per ESP32. Jangan bagikan satu kredensial ke semua perangkat.
+3. Bila paket broker mendukung izin per topik, batasi tiap kredensial agar satu ESP32 yang dibongkar tidak bisa memalsukan subsistem lain:
 
-Untuk uji lokal tanpa internet, Mosquitto juga bisa: `mqtt://localhost:1883`.
+   | Kredensial | Publish | Subscribe |
+   |---|---|---|
+   | bridge | `smarthouse/{house}/device/+/set` | `smarthouse/{house}/#` |
+   | ESP32 subsistem X | `smarthouse/{house}/X/telemetry`, `.../X/status`, `.../device/{perangkat X}/ack`, `.../device/{perangkat X}/state` | `smarthouse/{house}/device/{perangkat X}/set` |
+
+   Hanya bridge yang boleh publish ke `.../set`. Bridge juga menolak ack dari perangkat yang bukan pemilik perintah.
+4. Catat host cluster (mis. `abc123.s1.eu.hivemq.cloud`), port TLS `8883`. Firmware ESP32 harus memakai TLS (`WiFiClientSecure`) ke port ini.
+
+**Jangan memakai broker publik tanpa login** (mis. `broker.hivemq.com:1883`): siapa pun yang tahu atau menebak topik bisa memalsukan sensor dan menggerakkan palang/sirine. Bridge menolak jalan bila `MQTT_URL` di internet tidak memakai `mqtts://` atau kredensial kosong; `ALLOW_INSECURE_MQTT=true` melewati pemeriksaan ini, hanya untuk demo darurat.
+
+Untuk uji lokal tanpa internet, Mosquitto juga bisa: `mqtt://localhost:1883` (diizinkan tanpa TLS karena hanya bisa diakses dari laptop sendiri).
 
 ### 3. Bridge
 ```bash
@@ -64,5 +80,6 @@ Bridge harus selalu menyala selama demo. Untuk deploy: Railway / Render (*Backgr
 ## Keamanan
 
 - `service_role` / secret key **hanya** di `.env` bridge (server). Jangan dimasukkan ke app atau web.
-- RLS: pengguna yang login hanya bisa membaca data, mengirim perintah, dan menandai notifikasi dibaca. Penulisan sensor & status aktuator hanya oleh bridge.
+- RLS: hanya **anggota rumah** (`house_members`) yang bisa membaca data, mengirim perintah, dan menandai notifikasi dibaca. Akun yang login tapi belum terdaftar tidak mendapat apa pun. Penulisan sensor & status aktuator hanya oleh bridge.
+- Pendaftaran publik Supabase harus OFF (Setup langkah 1.4), dan broker MQTT wajib TLS + kredensial per perangkat (Setup langkah 2).
 - Status "dibaca" notifikasi bersifat bersama untuk satu rumah (bukan per pengguna).
