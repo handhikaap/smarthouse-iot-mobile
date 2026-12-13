@@ -39,6 +39,17 @@ class HistoryLineChart extends StatelessWidget {
       (i) => FlSpot(i.toDouble(), points[i].value),
     );
     final lastX = spots.last.x;
+
+    // Ruang kosong di atas nilai tertinggi agar tooltip (2 baris) muat di atas
+    // titik puncak dan tidak terpotong tepi grafik.
+    final values = points.map((p) => p.value);
+    final dataMin = values.reduce((a, b) => a < b ? a : b);
+    final dataMax = values.reduce((a, b) => a > b ? a : b);
+    final range = dataMax - dataMin;
+    final span = range > 0 ? range : (dataMax.abs() * 0.1).clamp(1.0, double.infinity);
+    final minY = dataMin - span * 0.1;
+    final maxY = dataMax + span * 0.45;
+
     final bottomInterval = (points.length / 4).ceilToDouble().clamp(1.0, 100.0);
     final axisStyle = TextStyle(
       fontSize: 12,
@@ -52,6 +63,8 @@ class HistoryLineChart extends StatelessWidget {
         padding: const EdgeInsets.only(right: 8, top: 12),
         child: LineChart(
           LineChartData(
+            minY: minY,
+            maxY: maxY,
             gridData: FlGridData(
               show: true,
               drawVerticalLine: false,
@@ -119,6 +132,10 @@ class HistoryLineChart extends StatelessWidget {
               touchTooltipData: LineTouchTooltipData(
                 getTooltipColor: (_) => c.textPrimary,
                 tooltipBorderRadius: BorderRadius.circular(8),
+                tooltipMargin: 10,
+                // Jangan pernah keluar dari kotak grafik (atas, kiri, kanan).
+                fitInsideVertically: true,
+                fitInsideHorizontally: true,
                 getTooltipItems: (touchedSpots) {
                   return touchedSpots.map((spot) {
                     final idx = spot.x.round().clamp(0, points.length - 1);
