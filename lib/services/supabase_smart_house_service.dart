@@ -46,14 +46,31 @@ class SupabaseSmartHouseService implements SmartHouseService {
     if (user == null || session == null) {
       throw Exception('Login gagal. Coba lagi.');
     }
+    return _accountFor(user, session.accessToken);
+  }
 
-    final profile = await _client
-        .from('profiles')
-        .select('name, role')
-        .eq('id', user.id)
-        .maybeSingle();
+  /// `supabase_flutter` sudah menyimpan sesi (token) di perangkat dan
+  /// memulihkannya saat `Supabase.initialize`; di sini tinggal dibaca.
+  @override
+  Future<UserAccount?> restoreSession() async {
+    final session = _client.auth.currentSession;
+    if (session == null) return null;
+    return _accountFor(session.user, session.accessToken);
+  }
 
-    final accountEmail = user.email ?? email;
+  Future<UserAccount> _accountFor(User user, String accessToken) async {
+    Map<String, dynamic>? profile;
+    try {
+      profile = await _client
+          .from('profiles')
+          .select('name, role')
+          .eq('id', user.id)
+          .maybeSingle();
+    } catch (_) {
+      // Tanpa internet saat membuka aplikasi: tetap masuk, nama dari email.
+    }
+
+    final accountEmail = user.email ?? '';
     final profileName = (profile?['name'] as String?)?.trim() ?? '';
     return UserAccount(
       name: profileName.isNotEmpty
@@ -61,7 +78,7 @@ class SupabaseSmartHouseService implements SmartHouseService {
           : accountEmail.split('@').first,
       email: accountEmail,
       role: profile?['role'] as String? ?? 'Anggota',
-      token: session.accessToken,
+      token: accessToken,
     );
   }
 

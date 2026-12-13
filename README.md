@@ -57,9 +57,9 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 ## Tugas Lanjutan (Untuk Edsel / Kolaborasi Berikutnya)
 
 - [x] **Integrasi Backend Supabase**: `lib/services/supabase_smart_house_service.dart` mengimplementasikan `SmartHouseService` di atas Supabase. Data sensor masuk lewat MQTT → bridge → Supabase (folder `backend/`). Aktif otomatis bila kredensial diberikan saat `flutter run` (lihat langkah 3).
-- [ ] **Uji Backend Asli**: Buat project Supabase, jalankan migrasi & bridge, lalu uji alur lengkap dengan simulator (`npm run simulate` di `backend/bridge`).
-- [ ] **Penyimpanan Lokal Persisten**: Simpan token login, alamat server API, mode gelap, dan preferensi notifikasi memakai `flutter_secure_storage` / `shared_preferences` agar tidak ter-reset saat aplikasi ditutup.
-- [ ] **Notifikasi Sistem Android**: Pasang `flutter_local_notifications` (dan opsional Firebase Cloud Messaging / FCM) agar peringatan bahaya gas/api muncul di *status bar* HP Android.
+- [x] **Uji Backend Asli**: Migrasi sudah terpasang di project Supabase. Bridge + simulator (`npm start` & `npm run simulate` di `backend/bridge`) lulus uji alur lengkap: telemetri 4 subsistem masuk, perintah Lampu `Mengirim` → `Berhasil` (±2 detik), riwayat controlling & grafik (`get_history`) terisi, notifikasi gas tinggi muncul, dan saat simulator dimatikan keempat subsistem *offline* + notifikasinya muncul.
+- [x] **Penyimpanan Lokal Persisten**: Mode gelap, preferensi notifikasi, dan alamat server API disimpan dengan `shared_preferences` (`SettingsProvider`). Sesi login (token) disimpan oleh `supabase_flutter` dan dipulihkan saat aplikasi dibuka (`AuthProvider.isRestoring`), jadi tidak perlu login ulang.
+- [x] **Notifikasi Sistem Android**: `flutter_local_notifications` menampilkan peringatan baru (kritis/peringatan: gas, api, baterai, subsistem offline) di *status bar* lewat `LocalAlertNotifier`, mengikuti sakelar notifikasi. Batasan: peringatan dicek dengan *polling* tiap 5 detik selama aplikasi masih hidup (termasuk di latar belakang); bila aplikasi ditutup paksa, perlu FCM (opsional, belum dipasang).
 - [ ] **Uji di Perangkat Android Asli**: Tes koneksi ke Supabase dari HP (izin internet sudah ditambahkan di `AndroidManifest.xml`).
 - [ ] **Uji Integrasi dengan Hardware ESP32**: Dokumentasikan bukti (screenshot/video) perintah dari aplikasi menggerakkan palang, jemuran, lampu, dan sirine.
 - [ ] **Build APK Release**: Bangun `app-release.apk` untuk dikumpulkan.
@@ -70,7 +70,7 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 
 ```text
 lib/
-├─ main.dart                        # Entry point (1 baris menjalankan SmartHouseApp)
+├─ main.dart                        # Entry point: inisialisasi Supabase, penyimpanan lokal, notifikasi
 ├─ app.dart                         # MultiProvider, tema, dan auth gate (Login <-> HomeShell)
 ├─ core/
 │   ├─ config/supabase_config.dart  # Kredensial Supabase dari --dart-define
@@ -84,7 +84,9 @@ lib/
 ├─ services/                        # Lapisan sumber data
 │   ├─ smart_house_service.dart     # Kontrak/interface utama (JANGAN dipecah ke UI)
 │   ├─ mock_smart_house_service.dart# Data simulasi (dipakai bila Supabase belum diatur)
-│   └─ supabase_smart_house_service.dart # Data asli dari Supabase
+│   ├─ supabase_smart_house_service.dart # Data asli dari Supabase
+│   ├─ alert_notifier.dart          # Kontrak notifikasi status bar (+ versi kosong untuk tes/web)
+│   └─ local_alert_notifier.dart    # Notifikasi status bar Android (flutter_local_notifications)
 ├─ providers/                       # State management (ChangeNotifier)
 │   ├─ auth_provider.dart
 │   ├─ settings_provider.dart
@@ -209,3 +211,5 @@ Hasil APK tersimpan di `build/app/outputs/flutter-apk/app-release.apk`.
 - **Error Gradle saat pertama kali run di Android**: pastikan koneksi internet aktif karena Gradle perlu mengunduh dependensi Android pertama kali, atau jalankan `flutter clean && flutter pub get`.
 - **Aplikasi masih menampilkan data dummy**: pastikan `--dart-define-from-file=supabase.env.json` ikut dijalankan dan kedua nilai di file itu terisi. Lakukan *Hot Restart* penuh (stop lalu `flutter run` lagi), karena nilai `--dart-define` hanya terbaca saat build.
 - **Perintah kontrol selalu "Gagal"**: bridge MQTT belum berjalan atau ESP32/simulator tidak membalas ack dalam 10 detik. Cek log bridge di `backend/bridge`.
+- **`JAVA_HOME is set to an invalid directory ... Android Studio\jbr`**: Flutter masih menunjuk JDK Android Studio yang sudah tidak ada. Arahkan ke JDK yang terpasang, mis. `flutter config --jdk-dir="C:\Program Files\Java\jdk-17"`.
+- **Notifikasi tidak muncul di status bar**: pastikan izin notifikasi aplikasi diizinkan (Android 13+ menanyakannya saat aplikasi pertama dibuka) dan sakelar *Peringatan notifikasi* di Pengaturan menyala.

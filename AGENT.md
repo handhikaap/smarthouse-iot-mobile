@@ -7,7 +7,7 @@ File ini berisi aturan arsitektur, konvensi kode, dan konteks proyek agar setiap
 ## 1. Konteks Proyek
 - **Nama Proyek**: Smart House 1 — Aplikasi Mobile (Kelompok 4, Praktikum Pemrograman IoT, Informatika ITENAS TA 2026/2027).
 - **Target Platform**: Android (APK release untuk pengumpulan). Web/Chrome hanya untuk mempercepat pengembangan UI.
-- **Tech Stack**: Flutter (Dart), `provider` (state management), `supabase_flutter` (backend: auth, database), `fl_chart` (grafik historis).
+- **Tech Stack**: Flutter (Dart), `provider` (state management), `supabase_flutter` (backend: auth, database), `fl_chart` (grafik historis), `shared_preferences` (pengaturan lokal), `flutter_local_notifications` (notifikasi status bar Android).
 - **Backend**: ESP32 → MQTT (HiveMQ Cloud) → bridge Node.js → Supabase ← aplikasi mobile & website. Skema database, bridge, dan kontrak topik MQTT ada di folder `backend/` repo ini (lihat `backend/README.md`).
 - **4 Subsistem Hardware**:
   1. `SubsystemType.parking` — Parkiran (Imam & Wiky): slot parkir, palang parkir (Servo 1).
@@ -47,10 +47,10 @@ SmartHouseService (data) -> Provider (state & logika) -> Screen & Widget (UI mur
 ---
 
 ## 4. Prioritas Pekerjaan Berikutnya
-1. **Uji Supabase asli**: jalankan migrasi, bridge, dan simulator dari folder `backend/`, lalu verifikasi alur Dashboard, Kontrol (ack/timeout), dan Notifikasi.
-2. **Persistensi Lokal**: tambahkan `shared_preferences` untuk `themeMode` dan `alertsEnabled`. Sesi login sudah disimpan oleh `supabase_flutter`; tinggal memulihkannya saat aplikasi dibuka (`AuthProvider`). Menu "Alamat Server API" tidak dipakai oleh backend Supabase.
-3. **Notifikasi Android**: tambahkan `flutter_local_notifications` (dan opsional FCM) dengan tetap menghormati status `SettingsProvider.alertsEnabled`.
-4. **Pengujian Android**: izin `INTERNET` sudah ada di `AndroidManifest.xml`; uji `flutter build apk --release --dart-define-from-file=supabase.env.json`.
+1. ~~Uji Supabase asli~~ (selesai): migrasi terpasang; bridge + simulator lulus uji Dashboard, Kontrol (ack), Notifikasi, dan status offline.
+2. ~~Persistensi Lokal~~ (selesai): `SettingsProvider` menerima `SharedPreferences` (dari `main.dart`); tanpa itu (tes) hanya di memori. Sesi login dipulihkan lewat `SmartHouseService.restoreSession()` saat `AuthProvider` dibuat. Menu "Alamat Server API" tidak dipakai oleh backend Supabase.
+3. ~~Notifikasi Android~~ (selesai): `NotificationProvider` meneruskan peringatan baru ke `AlertNotifier` (`LocalAlertNotifier` di Android, `NoopAlertNotifier` di tes/web). Opsional berikutnya: FCM agar tetap muncul saat aplikasi ditutup paksa.
+4. **Pengujian Android**: uji di HP asli (koneksi Supabase, izin notifikasi), uji dengan ESP32, lalu terakhir `flutter build apk --release --dart-define-from-file=supabase.env.json`.
 
 ---
 

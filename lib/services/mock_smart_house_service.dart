@@ -141,6 +141,10 @@ class MockSmartHouseService implements SmartHouseService {
     );
   }
 
+  /// Data dummy tidak menyimpan sesi: setiap kali dibuka mulai dari Login.
+  @override
+  Future<UserAccount?> restoreSession() async => null;
+
   @override
   Future<void> logout() async {
     await Future.delayed(const Duration(milliseconds: 200));

@@ -12,6 +12,10 @@ import '../models/subsystem_status.dart';
 abstract class SmartHouseService {
   Future<UserAccount> login({required String email, required String password});
 
+  /// Akun dari sesi login yang tersimpan di perangkat, atau `null` bila belum
+  /// pernah login / sudah logout. Dipanggil sekali saat aplikasi dibuka.
+  Future<UserAccount?> restoreSession();
+
   Future<void> logout();
 
   Future<List<SubsystemStatus>> fetchSubsystems();

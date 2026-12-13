@@ -3,17 +3,36 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/app_notification.dart';
+import '../services/alert_notifier.dart';
 import '../services/smart_house_service.dart';
 
 /// Mengelola daftar notifikasi, filter belum dibaca, dan hitungan badge merah.
+///
+/// Peringatan baru (kritis/peringatan, belum dibaca) juga diteruskan ke
+/// [AlertNotifier] agar muncul di status bar Android.
 class NotificationProvider extends ChangeNotifier {
   final SmartHouseService _service;
+  final AlertNotifier _alertNotifier;
   Timer? _timer;
 
-  NotificationProvider(this._service) {
+  NotificationProvider(
+    this._service, {
+    this._alertNotifier = const NoopAlertNotifier(),
+  }) {
     refresh();
     _startTimer();
   }
+
+  /// Notifikasi yang sudah pernah dilihat, agar tidak dikirim ke status bar dua kali.
+  final Set<String> _knownIds = {};
+
+  /// Hanya notifikasi yang dibuat setelah waktu ini yang dikirim ke status bar,
+  /// supaya riwayat lama tidak muncul serentak saat login atau sakelar dinyalakan.
+  /// Diberi kelonggaran 1 menit untuk selisih jam HP dengan server.
+  DateTime _pushSince = _pushStartTime();
+
+  static DateTime _pushStartTime() =>
+      DateTime.now().subtract(const Duration(minutes: 1));
 
   List<AppNotification> _notifications = [];
   bool _onlyUnread = false;
@@ -46,6 +65,7 @@ class NotificationProvider extends ChangeNotifier {
     if (_alertsEnabled == enabled) return;
     _alertsEnabled = enabled;
     if (enabled) {
+      _pushSince = _pushStartTime();
       _startTimer();
       refresh();
     } else {
@@ -59,6 +79,7 @@ class NotificationProvider extends ChangeNotifier {
     try {
       final list = await _service.fetchNotifications();
       if (_disposed == true) return;
+      _pushNewAlerts(list);
       _notifications = list;
       _error = null;
     } catch (e) {
@@ -67,6 +88,19 @@ class NotificationProvider extends ChangeNotifier {
     }
     _isLoading = false;
     notifyListeners();
+  }
+
+  void _pushNewAlerts(List<AppNotification> list) {
+    // Daftar terurut terbaru dulu; kirim dari yang terlama agar urutan di status bar benar.
+    for (final n in list.reversed) {
+      if (!_knownIds.add(n.id)) continue;
+      if (n.isRead ||
+          n.severity == NotificationSeverity.info ||
+          !n.timestamp.isAfter(_pushSince)) {
+        continue;
+      }
+      unawaited(_alertNotifier.show(n));
+    }
   }
 
   void setOnlyUnread(bool value) {
