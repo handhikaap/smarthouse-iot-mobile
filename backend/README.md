@@ -29,7 +29,7 @@ ESP32 ──MQTT──► HiveMQ Cloud ◄──MQTT── bridge (Node.js, fold
 
 ### 1. Supabase
 1. Buat project di [supabase.com](https://supabase.com) (gratis).
-2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*, lalu `supabase/migrations/20261213000000_house_members.sql` → *Run*.
+2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*, lalu `supabase/migrations/20261213000000_house_members.sql` → *Run*, lalu `supabase/migrations/20261214000000_history_stats.sql` → *Run*.
 3. (Opsional) jalankan juga `supabase/seed_demo_history.sql`.
 4. **Authentication → Sign In / Providers → "Allow new users to sign up" = OFF** (wajib). Publishable key ikut terbawa di APK/web, jadi tanpa ini siapa pun bisa mendaftar sendiri.
 5. **Authentication → Users → Add user** → buat akun untuk tiap anggota (centang *Auto Confirm User*).

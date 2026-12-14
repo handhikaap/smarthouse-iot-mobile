@@ -20,37 +20,64 @@ class HistoryPoint {
   const HistoryPoint({required this.timestamp, required this.value});
 }
 
+/// Statistik periode yang dihitung dari data mentah (bukan dari titik grafik).
+typedef SeriesStats = ({
+  int count,
+  double average,
+  double min,
+  double max,
+  DateTime latest,
+});
+
 /// Kumpulan data historis untuk satu parameter sensor (misal: Suhu dalam °C),
 /// lengkap dengan perhitungan statistik (rata-rata, min, maks, jumlah data).
 class SensorSeries {
   final String parameterName;
   final String unit;
+
+  /// Titik grafik. Dari Supabase ini rata-rata per bucket waktu.
   final List<HistoryPoint> points;
+
+  /// Statistik dari data mentah. Null: dihitung dari [points].
+  final SeriesStats? stats;
+
+  /// Pengukuran mentah terbaru (terbaru dulu). Kosong: diambil dari [points].
+  final List<HistoryPoint> recent;
 
   const SensorSeries({
     required this.parameterName,
     required this.unit,
     required this.points,
+    this.stats,
+    this.recent = const [],
   });
 
-  int get count => points.length;
+  int get count => stats?.count ?? points.length;
 
   double get average {
+    if (stats != null) return stats!.average;
     if (points.isEmpty) return 0;
     final total = points.fold<double>(0, (sum, p) => sum + p.value);
     return total / points.length;
   }
 
   double get min {
+    if (stats != null) return stats!.min;
     if (points.isEmpty) return 0;
     return points.map((p) => p.value).reduce((a, b) => a < b ? a : b);
   }
 
   double get max {
+    if (stats != null) return stats!.max;
     if (points.isEmpty) return 0;
     return points.map((p) => p.value).reduce((a, b) => a > b ? a : b);
   }
 
   DateTime? get latestTimestamp =>
-      points.isEmpty ? null : points.last.timestamp;
+      stats?.latest ?? (points.isEmpty ? null : points.last.timestamp);
+
+  /// Maksimal 5 pengukuran terakhir, terbaru dulu.
+  List<HistoryPoint> get recentPoints => recent.isNotEmpty
+      ? recent.take(5).toList()
+      : points.reversed.take(5).toList();
 }

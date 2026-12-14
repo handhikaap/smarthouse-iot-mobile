@@ -62,34 +62,41 @@ class _SubsystemDetailView extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          if (liveStatus != null) ...[
-            _LiveMetricsCard(status: liveStatus),
-            const SizedBox(height: 32),
-          ],
-          Text(
-            'Riwayat dan pengolahan data',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 12),
-          _ChipRow(
-            labels: [for (final p in HistoryPeriod.values) p.label.toLowerCase()],
-            selectedIndex: HistoryPeriod.values.indexOf(detailVm.period),
-            onSelected: (i) => detailVm.selectPeriod(HistoryPeriod.values[i]),
-          ),
-          if (detailVm.seriesList.length > 1) ...[
-            const SizedBox(height: 8),
-            _ChipRow(
-              labels: [for (final s in detailVm.seriesList) s.parameterName],
-              selectedIndex: detailVm.selectedSeriesIndex,
-              onSelected: detailVm.selectSeries,
+      // Halaman ini tanpa NavigationBar, jadi inset tombol navigasi Android
+      // (edge-to-edge) harus ditangani sendiri.
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            if (liveStatus != null) ...[
+              _LiveMetricsCard(status: liveStatus),
+              const SizedBox(height: 32),
+            ],
+            Text(
+              'Riwayat dan pengolahan data',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
+            const SizedBox(height: 12),
+            _ChipRow(
+              labels: [
+                for (final p in HistoryPeriod.values) p.label.toLowerCase(),
+              ],
+              selectedIndex: HistoryPeriod.values.indexOf(detailVm.period),
+              onSelected: (i) => detailVm.selectPeriod(HistoryPeriod.values[i]),
+            ),
+            if (detailVm.seriesList.length > 1) ...[
+              const SizedBox(height: 8),
+              _ChipRow(
+                labels: [for (final s in detailVm.seriesList) s.parameterName],
+                selectedIndex: detailVm.selectedSeriesIndex,
+                onSelected: detailVm.selectSeries,
+              ),
+            ],
+            const SizedBox(height: 12),
+            _buildHistorySection(context, detailVm, lineColor),
           ],
-          const SizedBox(height: 12),
-          _buildHistorySection(context, detailVm, lineColor),
-        ],
+        ),
       ),
     );
   }
@@ -126,14 +133,19 @@ class _SubsystemDetailView extends StatelessWidget {
       );
     }
 
-    final recentPoints = series.points.reversed.take(5).toList();
+    final recentPoints = series.recentPoints;
+    // Sama dengan get_history: rentang periode dibagi 60 bucket, min. 1 menit.
+    final bucketMinutes = (vm.period.days * 24 * 60 / 60).clamp(1, 720).round();
+    final bucketLabel = bucketMinutes < 120
+        ? '$bucketMinutes menit'
+        : '${(bucketMinutes / 60).toStringAsFixed(bucketMinutes % 60 == 0 ? 0 : 1).replaceAll('.', ',')} jam';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -143,6 +155,13 @@ class _SubsystemDetailView extends StatelessWidget {
                       : '${series.parameterName} (${series.unit})',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
+                if (series.stats != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Rata-rata per $bucketLabel',
+                    style: TextStyle(fontSize: 12, color: c.textMuted),
+                  ),
+                ],
                 HistoryLineChart(
                   series: series,
                   period: vm.period,
@@ -161,7 +180,7 @@ class _SubsystemDetailView extends StatelessWidget {
         StatsSummaryGrid(series: series),
         const SizedBox(height: 32),
         Text(
-          '5 pengukuran terakhir',
+          '${recentPoints.length} pengukuran terakhir',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 12),

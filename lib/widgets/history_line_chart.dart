@@ -34,11 +34,17 @@ class HistoryLineChart extends StatelessWidget {
       );
     }
 
-    final spots = List<FlSpot>.generate(
-      points.length,
-      (i) => FlSpot(i.toDouble(), points[i].value),
-    );
+    // Sumbu X = menit sejak titik pertama, supaya jarak antartitik sesuai
+    // selisih waktu sebenarnya (bukan urutan data).
+    final t0 = points.first.timestamp;
+    final spots = [
+      for (final p in points)
+        FlSpot(p.timestamp.difference(t0).inMinutes.toDouble(), p.value),
+    ];
     final lastX = spots.last.x;
+    final maxX = lastX > 0 ? lastX : 1.0;
+    final bottomInterval = maxX / 4; // 5 label: kedua ujung + 3 di tengah
+    final showDate = lastX > 24 * 60; // rentang > 1 hari: tampilkan tanggal
 
     // Ruang kosong di atas nilai tertinggi agar tooltip (2 baris) muat di atas
     // titik puncak dan tidak terpotong tepi grafik.
@@ -53,7 +59,6 @@ class HistoryLineChart extends StatelessWidget {
     final maxY = dataMax + span * 0.45;
 
     final axisDecimals = (maxY - minY) < 10 ? 1 : 0;
-    final bottomInterval = (points.length / 4).ceilToDouble().clamp(1.0, 100.0);
     final axisStyle = TextStyle(
       fontSize: 12,
       color: c.textMuted,
@@ -66,6 +71,8 @@ class HistoryLineChart extends StatelessWidget {
         padding: const EdgeInsets.only(right: 8, top: 12),
         child: LineChart(
           LineChartData(
+            minX: 0,
+            maxX: maxX,
             minY: minY,
             maxY: maxY,
             gridData: FlGridData(
@@ -100,17 +107,27 @@ class HistoryLineChart extends StatelessWidget {
               bottomTitles: AxisTitles(
                 sideTitles: SideTitles(
                   showTitles: true,
-                  reservedSize: 28,
+                  reservedSize: 32,
                   interval: bottomInterval,
                   getTitlesWidget: (value, meta) {
-                    final index = value.round();
-                    if (index < 0 || index >= points.length) {
+                    final isEdge = value == meta.min || value == meta.max;
+                    // Satu titik data: cukup satu label. Juga buang label
+                    // tengah yang (karena pembulatan) menempel ke label ujung.
+                    if ((lastX == 0 && value != meta.min) ||
+                        (!isEdge && meta.max - value < bottomInterval / 2)) {
                       return const SizedBox.shrink();
                     }
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                    final time = t0.add(Duration(minutes: value.round()));
+                    return SideTitleWidget(
+                      meta: meta,
+                      space: 10,
+                      // Label ujung digeser ke dalam agar tidak keluar kartu.
+                      fitInside: SideTitleFitInsideData.fromTitleMeta(
+                        meta,
+                        distanceFromEdge: 0,
+                      ),
                       child: Text(
-                        _formatAxisTime(points[index].timestamp),
+                        _formatAxisTime(time, showDate: showDate),
                         style: axisStyle,
                       ),
                     );
@@ -144,8 +161,7 @@ class HistoryLineChart extends StatelessWidget {
                 fitInsideHorizontally: true,
                 getTooltipItems: (touchedSpots) {
                   return touchedSpots.map((spot) {
-                    final idx = spot.x.round().clamp(0, points.length - 1);
-                    final pt = points[idx];
+                    final pt = points[spot.spotIndex];
                     return LineTooltipItem(
                       '${pt.value} ${series.unit}\n',
                       TextStyle(
@@ -200,9 +216,9 @@ class HistoryLineChart extends StatelessWidget {
     );
   }
 
-  String _formatAxisTime(DateTime dt) {
+  String _formatAxisTime(DateTime dt, {required bool showDate}) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
-    if (period == HistoryPeriod.day1) {
+    if (!showDate) {
       return '${twoDigits(dt.hour)}:${twoDigits(dt.minute)}';
     }
     return '${twoDigits(dt.day)}/${twoDigits(dt.month)}';

@@ -234,11 +234,13 @@ class AppTheme {
         showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        labelStyle: WidgetStateTextStyle.resolveWith(
-          (states) => TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: states.contains(WidgetState.selected)
+        // Chip hanya me-resolve warna label per state, bukan TextStyle-nya:
+        // WidgetStateTextStyle membuat warna jadi null (tampil putih di Android).
+        labelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
                 ? c.accent
                 : c.textSecondary,
           ),

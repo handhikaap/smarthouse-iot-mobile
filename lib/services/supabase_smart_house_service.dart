@@ -139,7 +139,8 @@ class SupabaseSmartHouseService implements SmartHouseService {
             isOnline: row['is_online'] as bool,
             hasAlert: row['has_alert'] as bool,
             metrics: [
-              for (final m in (row['metrics'] as List).cast<Map<String, dynamic>>())
+              for (final m
+                  in (row['metrics'] as List).cast<Map<String, dynamic>>())
                 Metric(
                   label: m['label'] as String,
                   value: m['value'] as String,
@@ -157,10 +158,51 @@ class SupabaseSmartHouseService implements SmartHouseService {
     SubsystemType type,
     HistoryPeriod period,
   ) async {
-    final rows = await _client.rpc(
-      'get_history',
-      params: {'p_subsystem': _subsystemToDb(type), 'p_days': period.days},
-    ) as List<dynamic>;
+    final subsystem = _subsystemToDb(type);
+    final params = {'p_subsystem': subsystem, 'p_days': period.days};
+    final since = DateTime.now().toUtc().subtract(Duration(days: period.days));
+
+    // Grafik memakai rata-rata per bucket; statistik dan pengukuran terakhir
+    // memakai data mentah pada rentang yang sama agar angkanya sesuai sensor.
+    final (
+      rows as List<dynamic>,
+      statRows as List<dynamic>,
+      recentRows,
+    ) = await (
+      _client.rpc('get_history', params: params),
+      _client.rpc('get_history_stats', params: params),
+      // shortcut: 20 baris cukup untuk 5 per parameter selama tiap subsistem
+      // punya ≤4 parameter yang dicatat bersamaan; naikkan bila lebih.
+      _client
+          .from('sensor_readings')
+          .select('parameter_name, value, recorded_at')
+          .eq('subsystem', subsystem)
+          .gte('recorded_at', since.toIso8601String())
+          .order('recorded_at', ascending: false)
+          .limit(20),
+    ).wait;
+
+    final stats = <String, SeriesStats>{
+      for (final r in statRows.cast<Map<String, dynamic>>())
+        r['parameter_name'] as String: (
+          count: (r['sample_count'] as num).toInt(),
+          average: (r['avg_value'] as num).toDouble(),
+          min: (r['min_value'] as num).toDouble(),
+          max: (r['max_value'] as num).toDouble(),
+          latest: DateTime.parse(r['last_at'] as String).toLocal(),
+        ),
+    };
+    final recent = <String, List<HistoryPoint>>{};
+    for (final r in recentRows) {
+      recent
+          .putIfAbsent(r['parameter_name'] as String, () => [])
+          .add(
+            HistoryPoint(
+              timestamp: DateTime.parse(r['recorded_at'] as String).toLocal(),
+              value: (r['value'] as num).toDouble(),
+            ),
+          );
+    }
 
     // Baris sudah terurut per parameter lalu waktu; kelompokkan per parameter.
     final grouped = <String, ({String unit, List<HistoryPoint> points})>{};
@@ -184,6 +226,8 @@ class SupabaseSmartHouseService implements SmartHouseService {
           parameterName: entry.key,
           unit: entry.value.unit,
           points: entry.value.points,
+          stats: stats[entry.key],
+          recent: recent[entry.key] ?? const [],
         ),
     ];
   }
@@ -195,10 +239,7 @@ class SupabaseSmartHouseService implements SmartHouseService {
   @override
   Future<List<ControllableDevice>> fetchControllableDevices() async {
     final rows = await _client.from('devices').select(_deviceColumns);
-    final devices = [
-      for (final row in rows)
-        ?_deviceFromRow(row),
-    ];
+    final devices = [for (final row in rows) ?_deviceFromRow(row)];
     devices.sort((a, b) => a.id.index.compareTo(b.id.index));
     return devices;
   }
