@@ -15,7 +15,7 @@ Acuan untuk tim hardware (firmware ESP32) dan backend. Semua payload berupa **JS
 `{subsystem}`: `parking`, `laundry_light`, `safety`, `energy`
 `{device}`: `parking_gate`, `clothesline`, `house_lamp`, `safety_alarm`
 
-**Keamanan koneksi (wajib):** sambungkan ke broker HiveMQ Cloud lewat TLS (port `8883`, `WiFiClientSecure`) dengan username/password milik subsistem Anda sendiri — minta ke tim backend. Jangan memakai broker publik tanpa login seperti `broker.hivemq.com`: siapa pun bisa mengirim perintah ke aktuator Anda. Ack hanya diterima dari topik perangkat yang menerima perintahnya.
+**Keamanan koneksi (wajib):** sambungkan ke broker Mosquitto di laptop tim backend lewat TLS (`<IP laptop>:8883`, `WiFiClientSecure`) dengan username/password milik subsistem Anda sendiri: `esp32-parking`, `esp32-laundry-light`, `esp32-safety`, atau `esp32-energy`. Minta password, `ca.crt`, dan IP laptop ke tim backend. Broker hanya mengizinkan topik milik subsistem Anda; publish ke topik lain (termasuk `.../set`) ditolak. Jangan memakai broker publik tanpa login seperti `broker.hivemq.com`: siapa pun bisa mengirim perintah ke aktuator Anda.
 
 ---
 
@@ -46,10 +46,10 @@ Jika ESP32 mati/putus, broker otomatis mengirim `offline`. Sebagai cadangan, bri
 ```cpp
 // PubSubClient di atas WiFiClientSecure (TLS), port 8883
 WiFiClientSecure net;
-net.setCACert(HIVEMQ_ROOT_CA);   // sertifikat root CA broker
+net.setCACert(BROKER_CA);        // isi certs/ca.crt dari tim backend (teks -----BEGIN CERTIFICATE-----)
 PubSubClient client(net);
-client.setServer("<cluster>.s1.eu.hivemq.cloud", 8883);
-client.connect(clientId, user, pass, "smarthouse/house1/safety/status", 1, true, "offline");
+client.setServer("192.168.1.9", 8883);   // IP laptop broker; tanyakan bila WiFi-nya berbeda
+client.connect(clientId, "esp32-safety", pass, "smarthouse/house1/safety/status", 1, true, "offline");
 client.publish("smarthouse/house1/safety/status", "online", true);
 ```
 

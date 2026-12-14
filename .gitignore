@@ -67,6 +67,9 @@ graphify-out/
 # Backend (bridge Node.js & Supabase CLI)
 node_modules/
 backend/**/.env.*
+backend/mosquitto/passwd
+backend/mosquitto/certs/
+backend/mosquitto/credentials.local.txt
 !backend/**/.env.example
 backend/supabase/.temp/
 *.log

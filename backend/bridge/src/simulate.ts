@@ -132,8 +132,9 @@ function nextTelemetry(client: MqttClient, subsystem: Subsystem): Record<string,
 function startSubsystem(subsystem: Subsystem) {
   const statusTopic = topics.status(subsystem);
   const client = mqtt.connect(config.url, {
-    username: config.username,
-    password: config.password,
+    // Broker dengan ACL menolak simulator yang memakai kredensial bridge.
+    username: process.env.SIM_MQTT_USERNAME?.trim() || config.username,
+    password: process.env.SIM_MQTT_PASSWORD?.trim() || config.password,
     clientId: `smarthouse-sim-${config.houseId}-${subsystem}-${Math.random().toString(16).slice(2, 8)}`,
     reconnectPeriod: 3000,
     will: { topic: statusTopic, payload: Buffer.from('offline'), qos: 1, retain: true },

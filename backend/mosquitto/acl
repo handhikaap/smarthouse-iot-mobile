@@ -1,0 +1,49 @@
+# Izin topik per kredensial (Mosquitto acl_file). Bridge tidak bisa melihat
+# kredensial mana yang mengirim pesan, jadi file inilah yang mencegah satu ESP32
+# yang dibongkar memalsukan subsistem lain atau mengirim perintah ke aktuator.
+#
+# `+` setelah `smarthouse/` = HOUSE_ID apa pun: aman bila broker hanya dipakai
+# satu rumah. Bila broker dipakai bersama rumah/kelompok lain, ganti `+` itu
+# dengan HOUSE_ID kalian di setiap baris.
+
+# Bridge: membaca semua topik rumah; satu-satunya yang boleh mengirim perintah.
+user bridge
+topic read smarthouse/+/#
+topic write smarthouse/+/device/+/set
+
+user esp32-parking
+topic write smarthouse/+/parking/telemetry
+topic write smarthouse/+/parking/status
+topic write smarthouse/+/device/parking_gate/ack
+topic write smarthouse/+/device/parking_gate/state
+topic read smarthouse/+/device/parking_gate/set
+
+user esp32-laundry-light
+topic write smarthouse/+/laundry_light/telemetry
+topic write smarthouse/+/laundry_light/status
+topic write smarthouse/+/device/clothesline/ack
+topic write smarthouse/+/device/clothesline/state
+topic write smarthouse/+/device/house_lamp/ack
+topic write smarthouse/+/device/house_lamp/state
+topic read smarthouse/+/device/clothesline/set
+topic read smarthouse/+/device/house_lamp/set
+
+user esp32-safety
+topic write smarthouse/+/safety/telemetry
+topic write smarthouse/+/safety/status
+topic write smarthouse/+/device/safety_alarm/ack
+topic write smarthouse/+/device/safety_alarm/state
+topic read smarthouse/+/device/safety_alarm/set
+
+user esp32-energy
+topic write smarthouse/+/energy/telemetry
+topic write smarthouse/+/energy/status
+
+# Simulator (npm run simulate) berperan sebagai keempat ESP32 sekaligus.
+# Hanya untuk uji di laptop: jangan buat kredensial ini di broker yang dipakai ESP32 asli.
+user simulator
+topic write smarthouse/+/+/telemetry
+topic write smarthouse/+/+/status
+topic write smarthouse/+/device/+/ack
+topic write smarthouse/+/device/+/state
+topic read smarthouse/+/device/+/set

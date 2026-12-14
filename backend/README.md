@@ -3,7 +3,7 @@
 Backend untuk aplikasi mobile (`smarthouse-iot-mobile`) dan website Smart House 1.
 
 ```
-ESP32 ──MQTT──► HiveMQ Cloud ◄──MQTT── bridge (Node.js, folder bridge/)
+ESP32 ──MQTT/TLS 8883──► Mosquitto (laptop) ◄──localhost:1883── bridge (Node.js, folder bridge/)
                                           │ service_role
                                           ▼
                                    Supabase (Postgres + Auth + Realtime)
@@ -41,22 +41,50 @@ ESP32 ──MQTT──► HiveMQ Cloud ◄──MQTT── bridge (Node.js, fold
    ```
 7. **Project Settings → API Keys**: catat *Project URL*, *publishable key* (untuk app & web), dan *secret / service_role key* (hanya untuk bridge).
 
-### 2. Broker MQTT (HiveMQ Cloud)
-1. Daftar di [hivemq.com/mqtt/cloud-broker](https://www.hivemq.com/mqtt/cloud-broker/) → buat cluster *Serverless* (gratis).
-2. **Access Management** → buat kredensial: satu untuk bridge, satu per ESP32. Jangan bagikan satu kredensial ke semua perangkat.
-3. Bila paket broker mendukung izin per topik, batasi tiap kredensial agar satu ESP32 yang dibongkar tidak bisa memalsukan subsistem lain:
+### 2. Broker MQTT (Mosquitto di laptop)
+Broker berjalan di laptop yang sama dengan bridge. Bridge & simulator tersambung lewat `localhost:1883`; ESP32 lewat WiFi ke `<IP laptop>:8883` dengan TLS. Konfigurasinya ada di `mosquitto/`:
+
+| File | Isi |
+|---|---|
+| `mosquitto.conf` | Wajib login; port 1883 hanya untuk laptop sendiri; port 8883 TLS untuk ESP32 |
+| `acl` | Izin topik per kredensial (tabel di langkah 4) |
+| `gen-certs.sh` | Membuat CA & sertifikat server TLS |
+| `passwd`, `certs/`, `credentials.local.txt` | Dibuat di laptop, **tidak** di-commit |
+
+1. Install [Mosquitto](https://mosquitto.org/download/). Service bawaannya memakai port 1883 dengan konfigurasi default (tanpa login), jadi matikan sekali, lalu buka port 8883 untuk ESP32 (PowerShell **Administrator**):
+   ```powershell
+   Stop-Service mosquitto; Set-Service mosquitto -StartupType Manual
+   New-NetFirewallRule -DisplayName "Mosquitto TLS 8883" -Direction Inbound -Protocol TCP -LocalPort 8883 -Action Allow
+   ```
+2. **Sertifikat** (Git Bash, di folder `mosquitto/`): `bash gen-certs.sh <IP laptop di WiFi>`. Bagikan `certs/ca.crt` ke tim hardware untuk ditanam di firmware; `certs/ca.key` **jangan** dibagikan. Bila IP laptop berubah (WiFi lain), jalankan lagi dengan IP baru: CA-nya tetap, jadi ESP32 tidak perlu di-flash ulang.
+3. **Kredensial**: satu per ESP32, plus bridge & simulator. Jangan bagikan satu kredensial ke semua perangkat.
+   ```bash
+   mosquitto_passwd -c passwd bridge      # -c hanya untuk yang pertama (membuat file baru)
+   mosquitto_passwd passwd simulator
+   mosquitto_passwd passwd esp32-parking  # lalu esp32-laundry-light, esp32-safety, esp32-energy
+   ```
+   Bagikan password tiap ESP32 hanya ke pemegang subsistemnya.
+4. **Izin topik (wajib, sudah diatur di `acl`)**. Bridge tidak bisa tahu kredensial mana yang mengirim sebuah pesan, jadi tanpa batas ini satu ESP32 yang dibongkar (kredensialnya diambil dari flash) bisa membuka palang, menyalakan sirine, dan mengirim data gas/api palsu yang menutupi bahaya asli.
 
    | Kredensial | Publish | Subscribe |
    |---|---|---|
-   | bridge | `smarthouse/{house}/device/+/set` | `smarthouse/{house}/#` |
-   | ESP32 subsistem X | `smarthouse/{house}/X/telemetry`, `.../X/status`, `.../device/{perangkat X}/ack`, `.../device/{perangkat X}/state` | `smarthouse/{house}/device/{perangkat X}/set` |
+   | `bridge` | `smarthouse/{house}/device/+/set` | `smarthouse/{house}/#` |
+   | `esp32-parking` | `.../parking/telemetry`, `.../parking/status`, `.../device/parking_gate/ack`, `.../device/parking_gate/state` | `.../device/parking_gate/set` |
+   | `esp32-laundry-light` | `.../laundry_light/telemetry`, `.../laundry_light/status`, `ack` & `state` untuk `device/clothesline` dan `device/house_lamp` | `.../device/clothesline/set`, `.../device/house_lamp/set` |
+   | `esp32-safety` | `.../safety/telemetry`, `.../safety/status`, `.../device/safety_alarm/ack`, `.../device/safety_alarm/state` | `.../device/safety_alarm/set` |
+   | `esp32-energy` | `.../energy/telemetry`, `.../energy/status` | — |
 
-   Hanya bridge yang boleh publish ke `.../set`. Bridge juga menolak ack dari perangkat yang bukan pemilik perintah.
-4. Catat host cluster (mis. `abc123.s1.eu.hivemq.cloud`), port TLS `8883`. Firmware ESP32 harus memakai TLS (`WiFiClientSecure`) ke port ini.
+   (`...` = `smarthouse/{house}`.) Hanya bridge yang boleh publish ke `.../set`.
+5. **Jalankan broker** setiap demo, di terminal sendiri, sebelum bridge:
+   ```bash
+   cd mosquitto
+   mosquitto -c mosquitto.conf -v
+   ```
+6. Di `bridge/.env`: `MQTT_URL=mqtt://localhost:1883`, `MQTT_USERNAME=bridge` + password-nya, dan `SIM_MQTT_USERNAME=simulator` + `SIM_MQTT_PASSWORD` (simulator berperan sebagai keempat ESP32, jadi tidak boleh memakai kredensial bridge).
 
-**Jangan memakai broker publik tanpa login** (mis. `broker.hivemq.com:1883`): siapa pun yang tahu atau menebak topik bisa memalsukan sensor dan menggerakkan palang/sirine. Bridge menolak jalan bila `MQTT_URL` di internet tidak memakai `mqtts://` atau kredensial kosong; `ALLOW_INSECURE_MQTT=true` melewati pemeriksaan ini, hanya untuk demo darurat.
+ESP32 tersambung ke `<IP laptop>:8883` dengan TLS (`WiFiClientSecure` + `ca.crt`) dan kredensialnya sendiri; contoh kodenya di `docs/MQTT_TOPICS.md`.
 
-Untuk uji lokal tanpa internet, Mosquitto juga bisa: `mqtt://localhost:1883` (diizinkan tanpa TLS karena hanya bisa diakses dari laptop sendiri).
+**Jangan memakai broker publik tanpa login** (mis. `broker.hivemq.com:1883`): siapa pun yang tahu atau menebak topik bisa memalsukan sensor dan menggerakkan palang/sirine. Bridge menolak jalan bila `MQTT_URL` di luar laptop tidak memakai `mqtts://` atau kredensial kosong; `ALLOW_INSECURE_MQTT=true` melewati pemeriksaan ini, hanya untuk demo darurat.
 
 ### 3. Bridge
 ```bash
@@ -67,7 +95,7 @@ npm start                 # jalankan bridge
 npm run simulate          # (terminal lain) simulasi 4 ESP32
 ```
 
-Bridge harus selalu menyala selama demo. Untuk deploy: Railway / Render (*Background Worker*), start command `npm start`, isi variabel dari `.env`.
+Mosquitto dan bridge harus selalu menyala selama demo, di laptop yang sama (bridge tersambung ke broker lewat `localhost`).
 
 ## Verifikasi alur lengkap
 

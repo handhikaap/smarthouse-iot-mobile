@@ -42,7 +42,7 @@ function checkBrokerSecurity(url: string, username?: string, password?: string) 
   if (parsed.protocol !== 'mqtts:' && parsed.protocol !== 'wss:') {
     throw new Error(
       `MQTT_URL "${parsed.protocol}//${parsed.host}" tidak terenkripsi. Broker di internet wajib mqtts:// ` +
-        '(mis. HiveMQ Cloud port 8883). Untuk demo saja, setel ALLOW_INSECURE_MQTT=true.',
+        '(port 8883). Untuk demo saja, setel ALLOW_INSECURE_MQTT=true.',
     );
   }
   if (!username || !password) {

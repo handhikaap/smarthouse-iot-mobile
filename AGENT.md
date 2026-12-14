@@ -8,7 +8,7 @@ File ini berisi aturan arsitektur, konvensi kode, dan konteks proyek agar setiap
 - **Nama Proyek**: Smart House 1 — Aplikasi Mobile (Kelompok 4, Praktikum Pemrograman IoT, Informatika ITENAS TA 2026/2027).
 - **Target Platform**: Android (APK release untuk pengumpulan). Web/Chrome hanya untuk mempercepat pengembangan UI.
 - **Tech Stack**: Flutter (Dart), `provider` (state management), `supabase_flutter` (backend: auth, database), `fl_chart` (grafik historis), `shared_preferences` (pengaturan lokal), `flutter_local_notifications` (notifikasi status bar Android).
-- **Backend**: ESP32 → MQTT (HiveMQ Cloud) → bridge Node.js → Supabase ← aplikasi mobile & website. Skema database, bridge, dan kontrak topik MQTT ada di folder `backend/` repo ini (lihat `backend/README.md`).
+- **Backend**: ESP32 → MQTT (Mosquitto di laptop, TLS + ACL per perangkat) → bridge Node.js → Supabase ← aplikasi mobile & website. Skema database, bridge, dan kontrak topik MQTT ada di folder `backend/` repo ini (lihat `backend/README.md`).
 - **4 Subsistem Hardware**:
   1. `SubsystemType.parking` — Parkiran (Imam & Wiky): slot parkir, palang parkir (Servo 1).
   2. `SubsystemType.laundryLight` — Jemuran & Lampu (Opik & Fikhar): suhu & kelembapan (DHT22), jemuran (Servo 2), LED lampu.
