@@ -8,6 +8,7 @@ import '../../providers/dashboard_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../widgets/control_log_tile.dart';
 import '../../widgets/device_control_card.dart';
+import '../../widgets/error_retry.dart';
 
 /// Halaman Controlling Perangkat & Riwayat Perintah.
 class ControlScreen extends StatelessWidget {
@@ -38,20 +39,7 @@ class ControlScreen extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (vm.error != null && vm.devices.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(vm.error!),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: vm.loadAll,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Coba lagi'),
-            ),
-          ],
-        ),
-      );
+      return ErrorRetry(message: vm.error!, onRetry: vm.loadAll);
     }
 
     final c = context.house;

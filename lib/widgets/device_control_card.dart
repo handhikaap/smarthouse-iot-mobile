@@ -21,11 +21,11 @@ class DeviceControlCard extends StatelessWidget {
   });
 
   IconData get _icon => switch (device.id) {
-        ControlDeviceId.parkingGate => Icons.garage_outlined,
-        ControlDeviceId.clothesline => Icons.dry_cleaning_outlined,
-        ControlDeviceId.houseLamp => Icons.lightbulb_outline_rounded,
-        ControlDeviceId.safetyAlarm => Icons.campaign_outlined,
-      };
+    ControlDeviceId.parkingGate => Icons.garage_outlined,
+    ControlDeviceId.clothesline => Icons.dry_cleaning_outlined,
+    ControlDeviceId.houseLamp => Icons.lightbulb_outline_rounded,
+    ControlDeviceId.safetyAlarm => Icons.campaign_outlined,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -69,46 +69,51 @@ class DeviceControlCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: StatusChip(label: device.currentStateLabel, tone: tone),
+                  child: StatusChip(
+                    label: device.currentStateLabel,
+                    tone: tone,
+                  ),
                 ),
               ],
             ),
           ),
           const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        device.isAutoMode ? 'Mode otomatis' : 'Mode manual',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: c.textPrimary,
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          device.isAutoMode ? 'Mode otomatis' : 'Mode manual',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        device.automationRule,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: c.textSecondary,
+                        const SizedBox(height: 2),
+                        Text(
+                          device.automationRule,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.4,
+                            color: c.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Switch(
-                  value: device.isAutoMode,
-                  onChanged: isBusy ? null : onToggleAutoMode,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Switch(
+                    value: device.isAutoMode,
+                    onChanged: isBusy ? null : onToggleAutoMode,
+                  ),
+                ],
+              ),
             ),
           ),
           Padding(

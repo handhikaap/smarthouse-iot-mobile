@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/subsystem_status.dart';
 import '../../providers/dashboard_provider.dart';
+import '../../widgets/error_retry.dart';
 import '../../widgets/alert_banner.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/subsystem_card.dart';
@@ -37,20 +38,7 @@ class DashboardScreen extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (vm.error != null && vm.subsystems.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(vm.error!),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: vm.refresh,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Coba lagi'),
-            ),
-          ],
-        ),
-      );
+      return ErrorRetry(message: vm.error!, onRetry: vm.refresh);
     }
 
     final c = context.house;

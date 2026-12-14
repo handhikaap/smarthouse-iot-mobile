@@ -47,6 +47,8 @@ class _LoginScreenState extends State<LoginScreen> {
           title: const Text('Alamat server backend'),
           content: TextField(
             controller: controller,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
             decoration: InputDecoration(
               labelText: 'Base URL API',
               hintText: 'http://192.168.1.100:8000/api',
@@ -142,6 +144,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
                               decoration: const InputDecoration(
                                 labelText: 'Email',
                                 prefixIcon: Icon(Icons.email_outlined),
@@ -163,6 +167,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 labelText: 'Password',
                                 prefixIcon: const Icon(Icons.lock_outline),
                                 suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Tampilkan password'
+                                      : 'Sembunyikan password',
                                   icon: Icon(
                                     _obscurePassword
                                         ? Icons.visibility_outlined

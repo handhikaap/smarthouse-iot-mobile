@@ -7,6 +7,7 @@ import '../../models/subsystem_status.dart';
 import '../../providers/dashboard_provider.dart';
 import '../../providers/subsystem_detail_provider.dart';
 import '../../services/smart_house_service.dart';
+import '../../widgets/error_retry.dart';
 import '../../widgets/history_line_chart.dart';
 import '../../widgets/stats_summary_grid.dart';
 import '../../widgets/status_chip.dart';
@@ -108,10 +109,7 @@ class _SubsystemDetailView extends StatelessWidget {
     }
     if (vm.error != null) {
       return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Text(vm.error!, style: TextStyle(color: c.textSecondary)),
-        ),
+        child: ErrorRetry(message: vm.error!, onRetry: vm.loadHistory),
       );
     }
 

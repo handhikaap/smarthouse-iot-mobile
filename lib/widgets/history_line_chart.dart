@@ -46,10 +46,13 @@ class HistoryLineChart extends StatelessWidget {
     final dataMin = values.reduce((a, b) => a < b ? a : b);
     final dataMax = values.reduce((a, b) => a > b ? a : b);
     final range = dataMax - dataMin;
-    final span = range > 0 ? range : (dataMax.abs() * 0.1).clamp(1.0, double.infinity);
+    final span = range > 0
+        ? range
+        : (dataMax.abs() * 0.1).clamp(1.0, double.infinity);
     final minY = dataMin - span * 0.1;
     final maxY = dataMax + span * 0.45;
 
+    final axisDecimals = (maxY - minY) < 10 ? 1 : 0;
     final bottomInterval = (points.length / 4).ceilToDouble().clamp(1.0, 100.0);
     final axisStyle = TextStyle(
       fontSize: 12,
@@ -87,7 +90,10 @@ class HistoryLineChart extends StatelessWidget {
                     if (value == meta.min || value == meta.max) {
                       return const SizedBox.shrink();
                     }
-                    return Text(value.toStringAsFixed(0), style: axisStyle);
+                    return Text(
+                      value.toStringAsFixed(axisDecimals),
+                      style: axisStyle,
+                    );
                   },
                 ),
               ),

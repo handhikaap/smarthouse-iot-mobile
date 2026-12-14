@@ -20,11 +20,12 @@ class AppTheme {
     hairline: Color(0x141F1B16),
     textPrimary: Color(0xFF1F1B16),
     textSecondary: Color(0xFF5E554A),
-    textMuted: Color(0xFF7B7266),
+    textMuted: Color(0xFF6B6357),
     accent: _accentLight,
     onAccent: Color(0xFFFFFFFF),
-    positive: Color(0xFF16A34A),
+    positive: Color(0xFF15803D),
     negative: Color(0xFFDC2626),
+    onNegative: Color(0xFFFFFFFF),
     caution: Color(0xFFB45309),
   );
 
@@ -39,7 +40,8 @@ class AppTheme {
     accent: _accentDark,
     onAccent: Color(0xFF12110F),
     positive: Color(0xFF4CC38A),
-    negative: Color(0xFFE5484D),
+    negative: Color(0xFFEC5D5E),
+    onNegative: Color(0xFF12110F),
     caution: Color(0xFFE0A43A),
   );
 
@@ -48,21 +50,22 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness, HouseColors c) {
     final isDark = brightness == Brightness.dark;
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _accentLight,
-      brightness: brightness,
-    ).copyWith(
-      primary: c.accent,
-      onPrimary: c.onAccent,
-      surface: c.surface,
-      onSurface: c.textPrimary,
-      onSurfaceVariant: c.textSecondary,
-      surfaceContainerLow: c.surface,
-      surfaceContainerHigh: c.raised,
-      outline: c.hairline,
-      outlineVariant: c.hairline,
-      error: c.negative,
-    );
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: _accentLight,
+          brightness: brightness,
+        ).copyWith(
+          primary: c.accent,
+          onPrimary: c.onAccent,
+          surface: c.surface,
+          onSurface: c.textPrimary,
+          onSurfaceVariant: c.textSecondary,
+          surfaceContainerLow: c.surface,
+          surfaceContainerHigh: c.raised,
+          outline: c.hairline,
+          outlineVariant: c.hairline,
+          error: c.negative,
+        );
 
     final base = ThemeData(
       useMaterial3: true,
@@ -174,9 +177,10 @@ class AppTheme {
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide.none,
         ),
+        // Batas kolom isian perlu kontras >= 3:1 (WCAG 1.4.11), hairline terlalu tipis.
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: c.hairline),
+          borderSide: BorderSide(color: c.textMuted.withValues(alpha: 0.7)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -296,6 +300,7 @@ class AppTheme {
       dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
       badgeTheme: BadgeThemeData(
         backgroundColor: c.negative,
+        textColor: c.onNegative,
         textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
       ),
     );
@@ -316,6 +321,7 @@ class HouseColors extends ThemeExtension<HouseColors> {
   final Color onAccent;
   final Color positive;
   final Color negative;
+  final Color onNegative;
   final Color caution;
 
   const HouseColors({
@@ -330,6 +336,7 @@ class HouseColors extends ThemeExtension<HouseColors> {
     required this.onAccent,
     required this.positive,
     required this.negative,
+    required this.onNegative,
     required this.caution,
   });
 
@@ -352,6 +359,7 @@ class HouseColors extends ThemeExtension<HouseColors> {
       onAccent: l(onAccent, other.onAccent),
       positive: l(positive, other.positive),
       negative: l(negative, other.negative),
+      onNegative: l(onNegative, other.onNegative),
       caution: l(caution, other.caution),
     );
   }

@@ -155,6 +155,8 @@ class SettingsScreen extends StatelessWidget {
           title: const Text('Alamat server API'),
           content: TextField(
             controller: controller,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
             decoration: InputDecoration(
               labelText: 'Base URL',
               hintText: 'http://192.168.1.100:8000/api',
@@ -206,7 +208,7 @@ class SettingsScreen extends StatelessWidget {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: dialogCtx.house.negative,
-              foregroundColor: Colors.white,
+              foregroundColor: dialogCtx.house.onNegative,
             ),
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: const Text('Keluar'),

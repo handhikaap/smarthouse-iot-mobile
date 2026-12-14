@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/notification_tile.dart';
+import '../../widgets/error_retry.dart';
 import '../subsystem_detail/subsystem_detail_screen.dart';
 
 /// Halaman daftar Notifikasi & Peringatan Sistem, dilengkapi sakelar ON/OFF cepat.
@@ -47,20 +48,7 @@ class NotificationsScreen extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (vm.error != null && vm.notifications.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(vm.error!),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: vm.refresh,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Coba lagi'),
-            ),
-          ],
-        ),
-      );
+      return ErrorRetry(message: vm.error!, onRetry: vm.refresh);
     }
 
     final c = context.house;
