@@ -134,8 +134,7 @@ class _SubsystemDetailView extends StatelessWidget {
     }
 
     final recentPoints = series.recentPoints;
-    // Sama dengan get_history: rentang periode dibagi 60 bucket, min. 1 menit.
-    final bucketMinutes = (vm.period.days * 24 * 60 / 60).clamp(1, 720).round();
+    final bucketMinutes = vm.period.bucketMinutes;
     final bucketLabel = bucketMinutes < 120
         ? '$bucketMinutes menit'
         : '${(bucketMinutes / 60).toStringAsFixed(bucketMinutes % 60 == 0 ? 0 : 1).replaceAll('.', ',')} jam';

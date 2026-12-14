@@ -34,17 +34,36 @@ class HistoryLineChart extends StatelessWidget {
       );
     }
 
-    // Sumbu X = menit sejak titik pertama, supaya jarak antartitik sesuai
-    // selisih waktu sebenarnya (bukan urutan data).
-    final t0 = points.first.timestamp;
-    final spots = [
-      for (final p in points)
-        FlSpot(p.timestamp.difference(t0).inMinutes.toDouble(), p.value),
-    ];
-    final lastX = spots.last.x;
-    final maxX = lastX > 0 ? lastX : 1.0;
-    final bottomInterval = maxX / 4; // 5 label: kedua ujung + 3 di tengah
-    final showDate = lastX > 24 * 60; // rentang > 1 hari: tampilkan tanggal
+    // Sumbu X = menit sejak tengah malam hari titik pertama, supaya jarak
+    // antartitik sesuai waktu sebenarnya dan label jatuh di jam bulat.
+    final first = points.first.timestamp;
+    final base = DateTime(first.year, first.month, first.day);
+    double xOf(DateTime t) => t.difference(base).inMinutes.toDouble();
+    final spanMinutes = points.last.timestamp.difference(first).inMinutes;
+
+    // Jeda > 2 bucket (sensor/bridge mati) diputus, bukan ditarik garis.
+    final byX = <double, HistoryPoint>{};
+    final spots = <FlSpot>[];
+    for (var i = 0; i < points.length; i++) {
+      final p = points[i];
+      final gapMinutes = i == 0
+          ? 0
+          : p.timestamp.difference(points[i - 1].timestamp).inMinutes;
+      if (gapMinutes > period.bucketMinutes * 2) spots.add(FlSpot.nullSpot);
+      byX[xOf(p.timestamp)] = p;
+      spots.add(FlSpot(xOf(p.timestamp), p.value));
+    }
+    final minX = xOf(first);
+    final lastX = xOf(points.last.timestamp);
+    final maxX = spanMinutes > 0 ? lastX : minX + 1;
+
+    // Jarak label: langkah bulat terkecil yang menghasilkan ≤5 label.
+    const steps = [10, 15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320];
+    final step = steps.firstWhere(
+      (s) => spanMinutes / s <= 5,
+      orElse: () => 10080,
+    );
+    final hasInnerTick = ((minX / step).floor() + 1) * step < maxX;
 
     // Ruang kosong di atas nilai tertinggi agar tooltip (2 baris) muat di atas
     // titik puncak dan tidak terpotong tepi grafik.
@@ -71,7 +90,7 @@ class HistoryLineChart extends StatelessWidget {
         padding: const EdgeInsets.only(right: 8, top: 12),
         child: LineChart(
           LineChartData(
-            minX: 0,
+            minX: minX,
             maxX: maxX,
             minY: minY,
             maxY: maxY,
@@ -108,16 +127,17 @@ class HistoryLineChart extends StatelessWidget {
                 sideTitles: SideTitles(
                   showTitles: true,
                   reservedSize: 32,
-                  interval: bottomInterval,
+                  interval: step.toDouble(),
                   getTitlesWidget: (value, meta) {
                     final isEdge = value == meta.min || value == meta.max;
-                    // Satu titik data: cukup satu label. Juga buang label
-                    // tengah yang (karena pembulatan) menempel ke label ujung.
-                    if ((lastX == 0 && value != meta.min) ||
-                        (!isEdge && meta.max - value < bottomInterval / 2)) {
+                    // Label ujung (jam tidak bulat) hanya dipakai bila tidak
+                    // ada label bulat di dalam rentang; satu titik: satu label.
+                    if (isEdge &&
+                        (hasInnerTick ||
+                            (value == meta.max && spanMinutes == 0))) {
                       return const SizedBox.shrink();
                     }
-                    final time = t0.add(Duration(minutes: value.round()));
+                    final time = base.add(Duration(minutes: value.round()));
                     return SideTitleWidget(
                       meta: meta,
                       space: 10,
@@ -127,7 +147,7 @@ class HistoryLineChart extends StatelessWidget {
                         distanceFromEdge: 0,
                       ),
                       child: Text(
-                        _formatAxisTime(time, showDate: showDate),
+                        _formatAxisTime(time, step: step),
                         style: axisStyle,
                       ),
                     );
@@ -161,7 +181,7 @@ class HistoryLineChart extends StatelessWidget {
                 fitInsideHorizontally: true,
                 getTooltipItems: (touchedSpots) {
                   return touchedSpots.map((spot) {
-                    final pt = points[spot.spotIndex];
+                    final pt = byX[spot.x]!;
                     return LineTooltipItem(
                       '${pt.value} ${series.unit}\n',
                       TextStyle(
@@ -188,14 +208,21 @@ class HistoryLineChart extends StatelessWidget {
             lineBarsData: [
               LineChartBarData(
                 spots: spots,
-                isCurved: true,
-                preventCurveOverShooting: true,
+                // Garis lurus: lengkungan mengarang nilai di antara titik.
+                isCurved: false,
                 color: color,
                 barWidth: 2,
                 isStrokeCapRound: true,
                 dotData: FlDotData(
                   show: true,
-                  checkToShowDot: (spot, _) => spot.x == lastX,
+                  // Titik terakhir, plus titik yang terisolasi jeda di kedua
+                  // sisinya (tanpa titik, nilainya tidak tergambar sama sekali).
+                  checkToShowDot: (spot, bar) {
+                    final i = bar.spots.indexOf(spot);
+                    bool gap(int j) =>
+                        j < 0 || j >= bar.spots.length || bar.spots[j].isNull();
+                    return spot.x == lastX || (gap(i - 1) && gap(i + 1));
+                  },
                   getDotPainter: (spot, percent, bar, index) =>
                       FlDotCirclePainter(
                         radius: 4,
@@ -216,9 +243,11 @@ class HistoryLineChart extends StatelessWidget {
     );
   }
 
-  String _formatAxisTime(DateTime dt, {required bool showDate}) {
+  /// Jam untuk langkah < 1 hari (tengah malam tetap "00:00"); tanggal untuk
+  /// langkah harian.
+  String _formatAxisTime(DateTime dt, {required int step}) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
-    if (!showDate) {
+    if (step < 1440) {
       return '${twoDigits(dt.hour)}:${twoDigits(dt.minute)}';
     }
     return '${twoDigits(dt.day)}/${twoDigits(dt.month)}';

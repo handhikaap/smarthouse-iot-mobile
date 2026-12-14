@@ -10,6 +10,10 @@ enum HistoryPeriod {
   final String label;
 
   const HistoryPeriod(this.days, this.label);
+
+  /// Lebar bucket grafik dalam menit; harus sama dengan get_history
+  /// (rentang periode dibagi 60 bucket → days * 24 menit).
+  int get bucketMinutes => days * 24;
 }
 
 /// Satu titik pengukuran historis pada waktu tertentu.
