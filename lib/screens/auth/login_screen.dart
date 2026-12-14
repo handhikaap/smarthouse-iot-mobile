@@ -44,13 +44,13 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: const Text('Alamat server backend'),
+          title: const Text('Alamat server API'),
           content: TextField(
             controller: controller,
             keyboardType: TextInputType.url,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: 'Base URL API',
+              labelText: 'Base URL',
               hintText: 'http://192.168.1.100:8000/api',
               errorText: errorText,
             ),

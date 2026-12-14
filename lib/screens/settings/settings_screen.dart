@@ -72,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
               leading: const Icon(Icons.dns_outlined),
               title: const Text('Alamat server API'),
               subtitle: Text(settings.serverBaseUrl),
-              trailing: const Icon(Icons.edit_outlined, size: 18),
+              trailing: const Icon(Icons.edit_outlined),
               onTap: () => _editServerUrl(context, settings),
             ),
           ),
@@ -230,7 +230,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: 16, bottom: 8),
       child: Text(
         text,
         style: TextStyle(
