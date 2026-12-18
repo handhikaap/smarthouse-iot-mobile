@@ -327,6 +327,9 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.textPrimary,
         contentTextStyle: TextStyle(color: c.canvas, fontSize: 14),
+        // Snackbar berwarna kebalikan tema, jadi aksinya ("Batalkan") memakai
+        // aksen tema kebalikan: >= 4.5:1 di atas latarnya.
+        actionTextColor: isDark ? _accentLight : _accentDark,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accent),

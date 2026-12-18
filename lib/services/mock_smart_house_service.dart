@@ -409,6 +409,15 @@ class MockSmartHouseService implements SmartHouseService {
     }
   }
 
+  @override
+  Future<void> markNotificationsUnread(Set<String> notificationIds) async {
+    for (var i = 0; i < _notifications.length; i++) {
+      if (notificationIds.contains(_notifications[i].id)) {
+        _notifications[i] = _notifications[i].copyWith(isRead: false);
+      }
+    }
+  }
+
   /// Mencegah spam notifikasi serupa dengan jeda minimal 30 detik.
   void _pushAlertWithCooldown({
     required String key,

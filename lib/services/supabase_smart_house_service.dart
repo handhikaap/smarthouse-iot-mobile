@@ -380,6 +380,15 @@ class SupabaseSmartHouseService implements SmartHouseService {
         .eq('is_read', false);
   }
 
+  @override
+  Future<void> markNotificationsUnread(Set<String> notificationIds) async {
+    if (notificationIds.isEmpty) return;
+    await _client
+        .from('notifications')
+        .update({'is_read': false})
+        .inFilter('id', notificationIds.toList());
+  }
+
   // ---------------------------------------------------------------------------
   // Pemetaan nilai database <-> enum Dart
   // ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import 'package:smart_house_app/providers/notification_provider.dart';
 import 'package:smart_house_app/providers/settings_provider.dart';
 import 'package:smart_house_app/services/alert_notifier.dart';
 import 'package:smart_house_app/services/mock_smart_house_service.dart';
+import 'package:smart_house_app/widgets/notification_tile.dart';
 
 /// Service dummy yang daftar notifikasi dan sesinya bisa diatur dari tes.
 class _FakeService extends MockSmartHouseService {
@@ -36,6 +37,15 @@ class _FakeService extends MockSmartHouseService {
   Future<void> markAllNotificationsRead() async {
     if (failMarkRead) throw Exception('offline');
     notifications = [for (final n in notifications) n.copyWith(isRead: true)];
+  }
+
+  @override
+  Future<void> markNotificationsUnread(Set<String> ids) async {
+    if (failMarkRead) throw Exception('offline');
+    notifications = [
+      for (final n in notifications)
+        ids.contains(n.id) ? n.copyWith(isRead: false) : n,
+    ];
   }
 }
 
@@ -122,12 +132,14 @@ void main() {
       expect(notifier.shown, ['gas', 'api']);
     });
 
-    test('tidak mengirim apa pun saat sakelar notifikasi mati', () async {
+    test('senyap: tidak ke status bar, tapi riwayat tetap dimuat', () async {
       provider = NotificationProvider(service, alertNotifier: notifier);
       provider.setAlertsEnabled(false);
       service.notifications = [_notif('gas')];
       await provider.refresh();
       expect(notifier.shown, isEmpty);
+      expect(provider.notifications.map((n) => n.id), ['gas']);
+      expect(provider.unreadCount, 1); // badge disembunyikan oleh HomeShell
     });
   });
 
@@ -164,6 +176,35 @@ void main() {
       expect(provider.unreadCount, 0);
       expect(await all, isFalse);
       expect(provider.unreadCount, 2);
+    });
+
+    test('Batalkan mengembalikan yang tadi ditandai dibaca', () async {
+      expect(await provider.markAllAsRead(), isTrue);
+      expect(await provider.markUnread({'a', 'b'}), isTrue);
+      expect(provider.unreadCount, 2);
+      await provider.refresh(); // tersimpan di server, bukan hanya di layar
+      expect(provider.unreadCount, 2);
+
+      service.failMarkRead = true;
+      await provider.markAllAsRead();
+      expect(await provider.markUnread({'a'}), isFalse);
+    });
+  });
+
+  group('relativeTime', () {
+    final now = DateTime(2026, 12, 18, 14, 30);
+    String at(DateTime t) => relativeTime(t, now);
+
+    test('baru, menit, jam, kemarin, lalu tanggal', () {
+      expect(at(now.subtract(const Duration(seconds: 20))), 'baru saja');
+      expect(
+        at(now.add(const Duration(seconds: 30))),
+        'baru saja',
+      ); // jam HP telat
+      expect(at(DateTime(2026, 12, 18, 14, 25)), '5 menit lalu');
+      expect(at(DateTime(2026, 12, 18, 11, 0)), '3 jam lalu');
+      expect(at(DateTime(2026, 12, 17, 23, 10)), 'kemarin 23:10');
+      expect(at(DateTime(2026, 12, 15, 8, 5)), '15/12 08:05');
     });
   });
 

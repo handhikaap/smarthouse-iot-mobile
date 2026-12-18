@@ -50,36 +50,30 @@ class NotificationProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  /// Saat notifikasi dinonaktifkan, badge angka merah otomatis disembunyikan (0).
-  int get unreadCount =>
-      _alertsEnabled ? _notifications.where((n) => !n.isRead).length : 0;
+  /// Jumlah belum dibaca sebenarnya; badge disembunyikan HomeShell saat senyap.
+  int get unreadCount => _notifications.where((n) => !n.isRead).length;
 
   void _startTimer() {
     _timer?.cancel();
-    if (!_alertsEnabled || _disposed == true) return;
+    if (_disposed == true) return;
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
   }
 
-  /// Dipanggil otomatis saat pengguna mengubah sakelar ON/OFF notifikasi.
+  /// Sakelar ON/OFF hanya membisukan status bar dan badge; riwayat tetap
+  /// dimuat agar peringatan lama (termasuk yang kritis) masih bisa dibaca.
   void setAlertsEnabled(bool enabled) {
     if (_alertsEnabled == enabled) return;
     _alertsEnabled = enabled;
-    if (enabled) {
-      _pushSince = _pushStartTime();
-      _startTimer();
-      refresh();
-    } else {
-      _timer?.cancel();
-      notifyListeners();
-    }
+    // Yang datang selama senyap tidak dikirim serentak saat dinyalakan lagi.
+    if (enabled) _pushSince = _pushStartTime();
+    notifyListeners();
   }
 
   Future<void> refresh() async {
-    if (!_alertsEnabled) return;
     try {
       final list = await _service.fetchNotifications();
       if (_disposed == true) return;
-      _pushNewAlerts(list);
+      if (_alertsEnabled) _pushNewAlerts(list);
       _notifications = list;
       _error = null;
     } catch (e) {
@@ -115,21 +109,33 @@ class NotificationProvider extends ChangeNotifier {
     if (!_notifications.any((n) => n.id == id && !n.isRead)) {
       return Future.value(true);
     }
-    return _markRead({id}, () => _service.markNotificationRead(id));
+    return _mark({id}, true, () => _service.markNotificationRead(id));
   }
 
-  Future<bool> markAllAsRead() => _markRead({
-    for (final n in _notifications)
-      if (!n.isRead) n.id,
-  }, _service.markAllNotificationsRead);
+  Future<bool> markAllAsRead() => _mark(
+    {
+      for (final n in _notifications)
+        if (!n.isRead) n.id,
+    },
+    true,
+    _service.markAllNotificationsRead,
+  );
 
-  Future<bool> _markRead(Set<String> ids, Future<void> Function() send) async {
-    _setRead(ids, true);
+  /// Untuk "Batalkan" setelah tandai semua dibaca.
+  Future<bool> markUnread(Set<String> ids) =>
+      _mark(ids, false, () => _service.markNotificationsUnread(ids));
+
+  Future<bool> _mark(
+    Set<String> ids,
+    bool isRead,
+    Future<void> Function() send,
+  ) async {
+    _setRead(ids, isRead);
     try {
       await send();
     } catch (_) {
       if (_disposed == true) return false;
-      _setRead(ids, false);
+      _setRead(ids, !isRead);
       return false;
     }
     if (_disposed != true) await refresh();

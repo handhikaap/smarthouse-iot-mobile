@@ -84,7 +84,7 @@ class NotificationTile extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         '$_severityLabel · $_subsystemLabel · '
-                        '${_formatTime(notification.timestamp)}',
+                        '${relativeTime(notification.timestamp, DateTime.now())}',
                         style: TextStyle(
                           fontSize: 12,
                           color: c.textMuted,
@@ -94,6 +94,9 @@ class NotificationTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 4),
+                // Sama dengan kartu subsistem: kartu ini membuka halaman detail.
+                Icon(Icons.chevron_right_rounded, size: 20, color: c.textMuted),
               ],
             ),
           ),
@@ -101,10 +104,21 @@ class NotificationTile extends StatelessWidget {
       ),
     );
   }
+}
 
-  String _formatTime(DateTime dt) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(dt.day)}/${two(dt.month)} '
-        '${two(dt.hour)}:${two(dt.minute)}:${two(dt.second)}';
-  }
+/// Waktu peringatan yang cepat dibaca: "baru saja", "5 menit lalu",
+/// "3 jam lalu" (hari yang sama), "kemarin 23:10", lalu tanggal lengkap.
+/// Daftar diperbarui tiap 5 detik, jadi teks ini ikut maju sendiri.
+String relativeTime(DateTime t, DateTime now) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final clock = '${two(t.hour)}:${two(t.minute)}';
+  final diff = now.difference(t);
+  // Negatif = jam HP sedikit di belakang server.
+  if (diff.inMinutes < 1) return 'baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(t.year, t.month, t.day);
+  if (day == today) return '${diff.inHours} jam lalu';
+  if (day == today.subtract(const Duration(days: 1))) return 'kemarin $clock';
+  return '${two(t.day)}/${two(t.month)} $clock';
 }

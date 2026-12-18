@@ -44,4 +44,7 @@ abstract class SmartHouseService {
   Future<void> markNotificationRead(String notificationId);
 
   Future<void> markAllNotificationsRead();
+
+  /// Membatalkan "tandai dibaca" untuk notifikasi tertentu.
+  Future<void> markNotificationsUnread(Set<String> notificationIds);
 }
