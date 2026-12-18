@@ -20,7 +20,7 @@ ESP32 ──MQTT/TLS 8883──► Mosquitto (laptop) ◄──localhost:1883─
 
 ## Cara kerja singkat
 
-- **Telemetri**: ESP32 publish JSON → bridge menyimpan nilai terbaru ke `subsystems.readings` dan riwayat ke `sensor_readings` (maks. sekali per menit). Trigger database menyusun kartu dashboard (`metrics`, `has_alert`) dan membuat notifikasi saat ambang bahaya terlewati.
+- **Telemetri**: ESP32 publish JSON → bridge menyimpan nilai terbaru ke `subsystems.readings` dan riwayat ke `sensor_readings` (sekali per menit: nilai terakhir + min/maks menit itu, ditandai `source` sensor/simulator/seed). Trigger database menyusun kartu dashboard (`metrics`, `has_alert`) dan membuat notifikasi saat ambang bahaya terlewati.
 - **Perintah**: app/web menambah baris ke `device_commands` (status `sending`) → bridge menerimanya lewat Realtime → publish ke `.../device/{id}/set` → ESP32 membalas `.../ack` → bridge mengubah status menjadi `success`/`failed`. Tanpa ack 10 detik → `failed`.
 - **Online/offline**: Last Will MQTT, ditambah cadangan "tidak ada telemetri 60 detik".
 - **Riwayat Controlling** = view `control_logs` (gabungan `device_commands` + `devices`).
@@ -29,8 +29,8 @@ ESP32 ──MQTT/TLS 8883──► Mosquitto (laptop) ◄──localhost:1883─
 
 ### 1. Supabase
 1. Buat project di [supabase.com](https://supabase.com) (gratis).
-2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*, lalu `supabase/migrations/20261213000000_house_members.sql` → *Run*, lalu `supabase/migrations/20261214000000_history_stats.sql` → *Run*.
-3. (Opsional) jalankan juga `supabase/seed_demo_history.sql`.
+2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*, lalu `supabase/migrations/20261213000000_house_members.sql` → *Run*, lalu `supabase/migrations/20261214000000_history_stats.sql` → *Run*, lalu `supabase/migrations/20261215000000_data_quality.sql` → *Run*.
+3. (Opsional) jalankan juga `supabase/seed_demo_history.sql`. Hapus lagi dengan `delete from public.sensor_readings where source = 'seed';`.
 4. **Authentication → Sign In / Providers → "Allow new users to sign up" = OFF** (wajib). Publishable key ikut terbawa di APK/web, jadi tanpa ini siapa pun bisa mendaftar sendiri.
 5. **Authentication → Users → Add user** → buat akun untuk tiap anggota (centang *Auto Confirm User*).
    Nama yang tampil di aplikasi: isi *User Metadata* `{"name": "Handhika Adhitya"}` saat membuat user, atau ubah kolom `name` di tabel `profiles`.

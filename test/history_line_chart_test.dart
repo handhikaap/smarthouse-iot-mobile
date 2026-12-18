@@ -14,6 +14,7 @@ void main() {
     for (var m = 34 * 60 + 48; m <= 35 * 60 + 48; m += 24)
       HistoryPoint(timestamp: day.add(Duration(minutes: m)), value: 1.3),
   ];
+  final now = day.add(const Duration(hours: 36));
 
   testWidgets('jeda data memutus garis dan label sumbu di jam bulat', (
     tester,
@@ -32,6 +33,7 @@ void main() {
               ),
               period: HistoryPeriod.day1,
               color: Colors.green,
+              now: now,
             ),
           ),
         ),
@@ -59,6 +61,48 @@ void main() {
     expect(labels, contains('00:00'));
     for (final l in labels) {
       expect(l, matches(RegExp(r'^\d\d:00$')));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sumbu X selebar periode, label tanggal untuk 7 hari', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: HistoryLineChart(
+              series: SensorSeries(
+                parameterName: 'Kadar Gas',
+                unit: 'ppm',
+                points: points,
+              ),
+              period: HistoryPeriod.day7,
+              color: Colors.green,
+              now: now,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+    // Data hanya ±16 jam, tetapi sumbu tetap mencakup 7 hari penuh.
+    expect(data.maxX - data.minX, 7 * 24 * 60);
+    // Garis ambang gas 230 ppm tampil walau data jauh di bawahnya.
+    expect(data.extraLinesData.horizontalLines.map((l) => l.y), contains(230));
+    expect(data.maxY, greaterThan(230));
+    final labels = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .where((s) => RegExp(r'^\d\d[:/]\d\d$').hasMatch(s))
+        .toList();
+    expect(labels, isNotEmpty);
+    for (final l in labels) {
+      expect(l, matches(RegExp(r'^\d\d/12$')));
     }
     expect(tester.takeException(), isNull);
   });

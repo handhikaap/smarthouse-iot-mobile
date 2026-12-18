@@ -30,12 +30,14 @@ Kirim hanya kunci milik subsistem Anda. Kunci yang tidak dikirim tetap memakai n
 | `safety` (Rici) | `{"gas_ppm": 175, "flame": false}` |
 | `energy` (Satria) | `{"battery_pct": 85, "solar_voltage": 12.6, "charging": true}` |
 
-Bridge menyimpan riwayat grafik paling sering sekali per menit per subsistem (`HISTORY_INTERVAL_SECONDS`).
+Bridge memvalidasi tiap kunci. Nilai dengan tipe salah atau di luar rentang diabaikan dan dicatat di log bridge: `slots_used` 0–100 bulat dan ≤ `slots_total`, `temperature` -20–80, `humidity` 0–100, `gas_ppm` 0–50000, `battery_pct` 0–100, `solar_voltage` 0–60, `flame`/`charging` boolean. Kunci lain diabaikan.
+
+Riwayat grafik disimpan sekali per menit per subsistem (`HISTORY_INTERVAL_SECONDS`): pembacaan terakhir, ditambah nilai minimum dan maksimum menit itu, supaya lonjakan singkat tetap terekam. Simulator menambahkan `"simulated": true`, sehingga riwayatnya tersimpan dengan `source = 'simulator'`.
 
 Ambang peringatan (dibuat otomatis oleh database):
 - `gas_ppm > 230` → notifikasi kritis, kartu Keamanan merah
 - `flame: true` → notifikasi kritis
-- `battery_pct < 68` → notifikasi peringatan (kartu Energi merah bila `< 70`)
+- `battery_pct < 68` → notifikasi peringatan dan kartu Energi merah; kartu baru normal lagi saat `≥ 70`
 
 ## 2. Status online (Last Will)
 

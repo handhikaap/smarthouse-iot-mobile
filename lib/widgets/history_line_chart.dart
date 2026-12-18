@@ -11,11 +11,15 @@ class HistoryLineChart extends StatelessWidget {
   final HistoryPeriod period;
   final Color color;
 
+  /// Ujung kanan sumbu waktu; default saat ini (diisi tetap di tes).
+  final DateTime? now;
+
   const HistoryLineChart({
     super.key,
     required this.series,
     required this.period,
     required this.color,
+    this.now,
   });
 
   @override
@@ -34,12 +38,14 @@ class HistoryLineChart extends StatelessWidget {
       );
     }
 
-    // Sumbu X = menit sejak tengah malam hari titik pertama, supaya jarak
-    // antartitik sesuai waktu sebenarnya dan label jatuh di jam bulat.
-    final first = points.first.timestamp;
-    final base = DateTime(first.year, first.month, first.day);
+    // Sumbu X selebar periode yang dipilih (bukan sebatas data), supaya hari
+    // tanpa data terlihat kosong. Satuan: menit sejak tengah malam hari awal
+    // periode, agar label jatuh di jam/tanggal bulat.
+    final end = now ?? DateTime.now();
+    final start = end.subtract(Duration(days: period.days));
+    final base = DateTime(start.year, start.month, start.day);
     double xOf(DateTime t) => t.difference(base).inMinutes.toDouble();
-    final spanMinutes = points.last.timestamp.difference(first).inMinutes;
+    final spanMinutes = end.difference(start).inMinutes;
 
     // Jeda > 2 bucket (sensor/bridge mati) diputus, bukan ditarik garis.
     final byX = <double, HistoryPoint>{};
@@ -53,9 +59,9 @@ class HistoryLineChart extends StatelessWidget {
       byX[xOf(p.timestamp)] = p;
       spots.add(FlSpot(xOf(p.timestamp), p.value));
     }
-    final minX = xOf(first);
+    final minX = xOf(start);
     final lastX = xOf(points.last.timestamp);
-    final maxX = spanMinutes > 0 ? lastX : minX + 1;
+    final maxX = xOf(end);
 
     // Jarak label: langkah bulat terkecil yang menghasilkan ≤5 label.
     const steps = [10, 15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320];
@@ -67,7 +73,10 @@ class HistoryLineChart extends StatelessWidget {
 
     // Ruang kosong di atas nilai tertinggi agar tooltip (2 baris) muat di atas
     // titik puncak dan tidak terpotong tepi grafik.
-    final values = points.map((p) => p.value);
+    // Ambang bahaya gas, sama dengan trigger alert di database (> 230 ppm).
+    // Ikut dihitung ke rentang Y agar garisnya selalu tampak sebagai konteks.
+    final threshold = series.parameterName == 'Kadar Gas' ? 230.0 : null;
+    final values = [...points.map((p) => p.value), ?threshold];
     final dataMin = values.reduce((a, b) => a < b ? a : b);
     final dataMax = values.reduce((a, b) => a > b ? a : b);
     final range = dataMax - dataMin;
@@ -118,6 +127,9 @@ class HistoryLineChart extends StatelessWidget {
                       FlLine(color: c.hairline, strokeWidth: 1),
                 ),
                 borderData: FlBorderData(show: false),
+                // Titik sedikit sebelum awal periode (data diambil lebih dulu)
+                // tidak boleh tergambar di luar sumbu.
+                clipData: const FlClipData.horizontal(),
                 // Garis rata-rata periode (dari data mentah bila ada) sebagai acuan
                 // membaca naik-turun; putus-putus agar tidak dikira data.
                 extraLinesData: ExtraLinesData(
@@ -128,12 +140,27 @@ class HistoryLineChart extends StatelessWidget {
                         color: c.textMuted.withValues(alpha: 0.6),
                         strokeWidth: 1,
                         dashArray: const [4, 4],
+                        // Kiri: ujung kanan selalu ditempati titik terbaru.
                         label: HorizontalLineLabel(
                           show: true,
-                          alignment: Alignment.topRight,
-                          padding: const EdgeInsets.only(right: 4, bottom: 2),
+                          alignment: Alignment.topLeft,
+                          padding: const EdgeInsets.only(left: 4, bottom: 2),
                           style: axisStyle,
                           labelResolver: (_) => 'rata-rata',
+                        ),
+                      ),
+                    if (threshold != null)
+                      HorizontalLine(
+                        y: threshold,
+                        color: c.negative.withValues(alpha: 0.6),
+                        strokeWidth: 1,
+                        dashArray: const [6, 3],
+                        label: HorizontalLineLabel(
+                          show: true,
+                          alignment: Alignment.topLeft,
+                          padding: const EdgeInsets.only(left: 4, bottom: 2),
+                          style: axisStyle.copyWith(color: c.negative),
+                          labelResolver: (_) => 'batas bahaya',
                         ),
                       ),
                   ],
@@ -168,10 +195,8 @@ class HistoryLineChart extends StatelessWidget {
                       getTitlesWidget: (value, meta) {
                         final isEdge = value == meta.min || value == meta.max;
                         // Label ujung (jam tidak bulat) hanya dipakai bila tidak
-                        // ada label bulat di dalam rentang; satu titik: satu label.
-                        if (isEdge &&
-                            (hasInnerTick ||
-                                (value == meta.max && spanMinutes == 0))) {
+                        // ada label bulat di dalam rentang.
+                        if (isEdge && hasInnerTick) {
                           return const SizedBox.shrink();
                         }
                         final time = base.add(Duration(minutes: value.round()));

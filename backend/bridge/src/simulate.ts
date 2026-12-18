@@ -177,7 +177,10 @@ function startSubsystem(subsystem: Subsystem) {
   setInterval(() => {
     if (!client.connected) return;
     const telemetry = nextTelemetry(client, subsystem);
-    client.publish(topics.telemetry(subsystem), JSON.stringify(telemetry), { qos: 0 });
+    // Ditandai agar riwayatnya tersimpan sebagai source = 'simulator', bukan data sensor.
+    client.publish(topics.telemetry(subsystem), JSON.stringify({ ...telemetry, simulated: true }), {
+      qos: 0,
+    });
   }, intervalMs);
 }
 

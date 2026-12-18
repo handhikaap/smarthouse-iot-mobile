@@ -238,7 +238,7 @@ class MockSmartHouseService implements SmartHouseService {
         type: SubsystemType.energy,
         title: 'Energi',
         isOnline: energyOnline,
-        hasAlert: battery < 70,
+        hasAlert: battery < 68, // sama dengan ambang notifikasi di atas
         metrics: [
           Metric(label: 'Baterai', value: '$battery', unit: '%'),
           const Metric(label: 'Panel surya', value: 'Mengisi'),
@@ -257,11 +257,12 @@ class MockSmartHouseService implements SmartHouseService {
     return switch (type) {
       SubsystemType.parking => [
           _generateSeries(
-            name: 'Kendaraan Masuk',
+            name: 'Slot Terisi',
             unit: 'mobil',
             period: period,
-            minVal: 1,
-            maxVal: 8,
+            minVal: 0,
+            maxVal: 2,
+            decimals: 0,
             seed: 10 + period.days,
           ),
         ],
@@ -452,21 +453,21 @@ class MockSmartHouseService implements SmartHouseService {
     required double minVal,
     required double maxVal,
     required int seed,
+    int decimals = 1,
   }) {
     final rng = Random(seed);
     final now = DateTime.now();
-    final sampleCount = period == HistoryPeriod.day1
-        ? 12
-        : (period.days <= 14 ? period.days * 2 : 30);
-    final totalMinutes = period.days * 24 * 60;
-    final stepMinutes = totalMinutes ~/ sampleCount;
+    // Sama dengan get_history: 60 bucket selebar period.bucketMinutes, supaya
+    // grafik tidak memutus garis di antara titik (jeda > 2 bucket).
+    const sampleCount = 60;
+    final stepMinutes = period.bucketMinutes;
 
     final points = List<HistoryPoint>.generate(sampleCount, (i) {
       final time = now.subtract(
         Duration(minutes: (sampleCount - 1 - i) * stepMinutes),
       );
       final raw = minVal + rng.nextDouble() * (maxVal - minVal);
-      final rounded = double.parse(raw.toStringAsFixed(1));
+      final rounded = double.parse(raw.toStringAsFixed(decimals));
       return HistoryPoint(timestamp: time, value: rounded);
     });
 

@@ -16,6 +16,7 @@ import {
   type SetMessage,
   type Subsystem,
 } from './topics.js';
+import { addToWindow, cleanTelemetry, windowRows, type HistoryWindow } from './telemetry.js';
 
 const config = bridgeConfig();
 const topics = topicsFor(config.houseId);
@@ -23,20 +24,6 @@ const topics = topicsFor(config.houseId);
 const supabase = createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-
-/** Kunci telemetri yang disimpan ke riwayat grafik: nama parameter & satuan. */
-const HISTORY_SERIES: Record<Subsystem, Record<string, [name: string, unit: string]>> = {
-  parking: { slots_used: ['Slot Terisi', 'mobil'] },
-  laundry_light: {
-    temperature: ['Suhu Udara', '°C'],
-    humidity: ['Kelembapan Udara', '%'],
-  },
-  safety: { gas_ppm: ['Kadar Gas', 'ppm'] },
-  energy: {
-    battery_pct: ['Kapasitas Baterai', '%'],
-    solar_voltage: ['Tegangan Panel Surya', 'V'],
-  },
-};
 
 interface CommandRow {
   id: string;
@@ -69,21 +56,19 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function primitiveEntries(data: Record<string, unknown>) {
-  return Object.fromEntries(
-    Object.entries(data).filter(
-      ([, v]) => typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string',
-    ),
-  );
-}
-
 // ---------------------------------------------------------------------------
 // ESP32 -> Supabase
 // ---------------------------------------------------------------------------
 
-const lastHistoryAt = new Map<Subsystem, number>();
+const historyWindows = new Map<Subsystem, HistoryWindow>();
 
 async function handleTelemetry(subsystem: Subsystem, data: Record<string, unknown>) {
+  const { values, rejected } = cleanTelemetry(subsystem, data);
+  if (rejected.length > 0) {
+    const detail = rejected.map((k) => `${k}=${JSON.stringify(data[k])}`).join(', ');
+    log(`[telemetri] ${subsystem}: nilai salah tipe/di luar rentang diabaikan: ${detail}`);
+  }
+
   const { data: row, error: readError } = await supabase
     .from('subsystems')
     .select('readings')
@@ -91,30 +76,28 @@ async function handleTelemetry(subsystem: Subsystem, data: Record<string, unknow
     .single();
   if (readError) throw readError;
 
-  const readings = { ...(row.readings as Record<string, unknown>), ...primitiveEntries(data) };
+  // Digabung sesuai kontrak (kunci yang tidak dikirim memakai nilai terakhir),
+  // tetapi hanya nilai tervalidasi: nilai salah tipe membuat trigger gagal cast.
+  const readings = { ...(row.readings as Record<string, unknown>), ...values };
   const { error: updateError } = await supabase
     .from('subsystems')
     .update({ readings, is_online: true, last_seen_at: nowIso() })
     .eq('type', subsystem);
   if (updateError) throw updateError;
 
+  // Semua telemetri masuk jendela (min/maks), disimpan sekali per interval.
   const now = Date.now();
-  const last = lastHistoryAt.get(subsystem) ?? 0;
-  if (now - last < config.historyIntervalSeconds * 1000) return;
+  const window = addToWindow(historyWindows.get(subsystem), subsystem, values, now, data.simulated === true);
+  historyWindows.set(subsystem, window);
+  if (now - window.startedAt < config.historyIntervalSeconds * 1000) return;
 
-  const rows = Object.entries(HISTORY_SERIES[subsystem])
-    .filter(([key]) => typeof data[key] === 'number' && Number.isFinite(data[key]))
-    .map(([key, [parameterName, unit]]) => ({
-      subsystem,
-      parameter_name: parameterName,
-      unit,
-      value: data[key] as number,
-    }));
-  if (rows.length === 0) return;
-
-  const { error: historyError } = await supabase.from('sensor_readings').insert(rows);
-  if (historyError) throw historyError;
-  lastHistoryAt.set(subsystem, now);
+  const rows = windowRows(subsystem, window);
+  if (rows.length > 0) {
+    // Gagal: jendela dipertahankan dan dicoba lagi pada telemetri berikutnya.
+    const { error: historyError } = await supabase.from('sensor_readings').insert(rows);
+    if (historyError) throw historyError;
+  }
+  historyWindows.delete(subsystem);
 }
 
 async function handleStatus(subsystem: Subsystem, payload: Buffer) {
