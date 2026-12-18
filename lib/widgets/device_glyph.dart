@@ -6,7 +6,7 @@ import 'motion_widgets.dart';
 
 /// Gambar kecil aktuator yang mengikuti status yang SUDAH dikonfirmasi ESP32
 /// (`device.isActive` dari server), bukan tombol yang baru ditekan:
-/// palang terangkat, lampu menyala, jemuran bergeser keluar, sirine berbunyi.
+/// palang terangkat, lampu menyala, jemuran keluar, sirine berbunyi.
 ///
 /// Murni visual; status dibacakan pembaca layar lewat StatusChip di sebelahnya.
 class DeviceGlyph extends StatelessWidget {
@@ -32,12 +32,10 @@ class DeviceGlyph extends StatelessWidget {
         size: 22,
         color: ink,
       ),
-      ControlDeviceId.clothesline => AnimatedSlide(
-        duration: motion.layout,
-        curve: HouseMotion.standard,
-        // Keluar = bergeser ke kanan (ke luar atap); masuk = ke kiri.
-        offset: Offset(on ? 0.18 : -0.18, 0),
-        child: Icon(Icons.dry_cleaning_outlined, size: 22, color: ink),
+      ControlDeviceId.clothesline => Icon(
+        Icons.dry_cleaning_outlined,
+        size: 22,
+        color: ink,
       ),
       ControlDeviceId.safetyAlarm => Icon(
         on ? Icons.campaign_rounded : Icons.campaign_outlined,
