@@ -56,7 +56,13 @@ class DeviceControlCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        device.subsystemTitle,
+                        // Subsistem "Jemuran & Lampu" punya dua aktuator:
+                        // tiap kartu cukup menyebut bagiannya sendiri.
+                        switch (device.id) {
+                          ControlDeviceId.clothesline => 'Jemuran',
+                          ControlDeviceId.houseLamp => 'Lampu',
+                          _ => device.subsystemTitle,
+                        },
                         style: TextStyle(fontSize: 13, color: c.textMuted),
                       ),
                     ],
