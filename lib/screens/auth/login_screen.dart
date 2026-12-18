@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/motion_widgets.dart';
 import '../../widgets/status_chip.dart';
 
 /// Halaman masuk akun dan konfigurasi alamat server.
@@ -105,7 +106,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 48,
                       child: Stack(
                         children: [
-                          Icon(Icons.home_outlined, size: 48, color: c.textPrimary),
+                          Icon(
+                            Icons.home_outlined,
+                            size: 48,
+                            color: c.textPrimary,
+                          ),
                           const Positioned(
                             right: 0,
                             top: 2,
@@ -192,42 +197,55 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
-                            if (auth.error != null) ...[
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.negative.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  auth.error!,
-                                  style: TextStyle(
-                                    color: c.negative,
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 13,
+                            RevealIf(
+                              visible: auth.error != null,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.negative.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      auth.error ?? '',
+                                      style: TextStyle(
+                                        color: c.negative,
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                             const SizedBox(height: 20),
                             SizedBox(
                               height: 48,
                               child: FilledButton(
                                 onPressed: auth.isLoading ? null : _submit,
-                                child: auth.isLoading
-                                    ? SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: c.textMuted,
+                                child: StateSwitcher(
+                                  child: auth.isLoading
+                                      ? SizedBox(
+                                          key: const ValueKey('busy'),
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: c.textMuted,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Masuk',
+                                          key: ValueKey('idle'),
                                         ),
-                                      )
-                                    : const Text('Masuk'),
+                                ),
                               ),
                             ),
                           ],

@@ -17,8 +17,34 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+
+  /// Tab baru memudar masuk. IndexedStack tetap dipakai agar posisi gulir
+  /// dan state tiap tab tidak hilang saat berpindah.
+  late final AnimationController _tabFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+    value: 1,
+  );
+  late final Animation<double> _tabOpacity = CurvedAnimation(
+    parent: _tabFade,
+    curve: HouseMotion.enter,
+  );
+
+  @override
+  void dispose() {
+    _tabFade.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int index) {
+    if (index == _selectedIndex) return;
+    HouseHaptics.tap();
+    setState(() => _selectedIndex = index);
+    if (context.motion.ambient) _tabFade.forward(from: 0);
+  }
 
   static const List<Widget> _pages = [
     DashboardScreen(),
@@ -38,16 +64,24 @@ class _HomeShellState extends State<HomeShell> {
     final safeIndex = _selectedIndex.clamp(0, _pages.length - 1);
 
     return Scaffold(
-      body: IndexedStack(index: safeIndex, children: _pages),
+      body: FadeTransition(
+        opacity: _tabOpacity,
+        child: IndexedStack(
+          index: safeIndex,
+          children: [
+            // Tab tersembunyi tidak menjalankan animasi (hemat baterai).
+            for (var i = 0; i < _pages.length; i++)
+              TickerMode(enabled: i == safeIndex, child: _pages[i]),
+          ],
+        ),
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: context.house.hairline)),
         ),
         child: NavigationBar(
           selectedIndex: safeIndex,
-          onDestinationSelected: (index) {
-            setState(() => _selectedIndex = index);
-          },
+          onDestinationSelected: _selectTab,
           destinations: [
             const NavigationDestination(
               icon: Icon(Icons.dashboard_outlined),

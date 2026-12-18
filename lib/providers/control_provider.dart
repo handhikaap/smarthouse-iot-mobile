@@ -14,7 +14,7 @@ class ControlProvider extends ChangeNotifier {
 
   List<ControllableDevice> _devices = [];
   List<ControlLog> _logs = [];
-  final Set<ControlDeviceId> _busyIds = {};
+  final Map<ControlDeviceId, CommandPhase> _phases = {};
   bool _isLoading = true;
   bool? _disposed;
   String? _error;
@@ -24,7 +24,10 @@ class ControlProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  bool isDeviceBusy(ControlDeviceId id) => _busyIds.contains(id);
+  bool isDeviceBusy(ControlDeviceId id) => _phases.containsKey(id);
+
+  /// Tahap perintah yang sedang berjalan untuk perangkat ini, atau null.
+  CommandPhase? phaseOf(ControlDeviceId id) => _phases[id];
 
   Future<void> loadAll() async {
     _isLoading = true;
@@ -32,10 +35,11 @@ class ControlProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final devicesFuture = _service.fetchControllableDevices();
-      final logsFuture = _service.fetchControlLogs();
-      final loadedDevices = await devicesFuture;
-      final loadedLogs = await logsFuture;
+      // Ditunggu bersamaan: galat salah satunya tidak lolos tak tertangani.
+      final (loadedDevices, loadedLogs) = await (
+        _service.fetchControllableDevices(),
+        _service.fetchControlLogs(),
+      ).wait;
       if (_disposed == true) return;
       _devices = loadedDevices;
       _logs = loadedLogs;
@@ -49,22 +53,29 @@ class ControlProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengirim perintah aksi manual (misal Buka/Tutup, ON/OFF) atau ganti mode Otomatis.
-  /// Mengembalikan `true` jika perintah berhasil dikonfirmasi perangkat.
-  Future<bool> executeCommand({
+  /// Mengirim perintah aksi manual (misal Buka/Tutup, ON/OFF) atau ganti mode
+  /// Otomatis. Mengembalikan null bila perangkat mengonfirmasi perintah,
+  /// selain itu alasan kegagalannya. Status perangkat di layar hanya berubah
+  /// dari jawaban perangkat, tidak pernah dari tombol yang ditekan.
+  Future<CommandFailure?> executeCommand({
     required ControllableDevice device,
     bool? targetActive,
     bool? targetAutoMode,
   }) async {
-    if (_busyIds.contains(device.id)) return false;
+    if (_phases.containsKey(device.id)) {
+      return const CommandFailure(
+        CommandFailureKind.busy,
+        'Tunggu perintah sebelumnya selesai.',
+      );
+    }
 
-    _busyIds.add(device.id);
+    _phases[device.id] = CommandPhase.sending;
 
     final pendingLabel = targetActive != null
         ? (targetActive ? device.actionOnLabel : device.actionOffLabel)
         : ((targetAutoMode ?? false)
-            ? 'Aktifkan Mode Otomatis'
-            : 'Ubah ke Mode Manual');
+              ? 'Aktifkan Mode Otomatis'
+              : 'Ubah ke Mode Manual');
 
     final tempLog = ControlLog(
       id: 'pending-${device.id.name}',
@@ -77,40 +88,71 @@ class ControlProvider extends ChangeNotifier {
     _logs = [tempLog, ..._logs];
     notifyListeners();
 
+    ControlLog localLog(CommandExecutionStatus status) => ControlLog(
+      id: '${status.name}-${DateTime.now().millisecondsSinceEpoch}',
+      deviceName: device.name,
+      commandLabel: pendingLabel,
+      timestamp: DateTime.now(),
+      status: status,
+      actor: 'Mobile App',
+    );
+
+    final ControllableDevice updated;
     try {
-      final updated = await _service.sendDeviceCommand(
+      updated = await _service.sendDeviceCommand(
         deviceId: device.id,
         targetActive: targetActive,
         targetAutoMode: targetAutoMode,
+        onAccepted: () {
+          if (_disposed == true || !_phases.containsKey(device.id)) return;
+          _phases[device.id] = CommandPhase.awaitingDevice;
+          notifyListeners();
+        },
       );
-
-      if (_disposed == true) return false;
-      _devices = [
-        for (final d in _devices)
-          if (d.id == device.id) updated else d,
-      ];
-      _logs = await _service.fetchControlLogs();
-      if (_disposed == true) return false;
-      _busyIds.remove(device.id);
-      notifyListeners();
-      return true;
     } catch (e) {
-      if (_disposed == true) return false;
+      if (_disposed == true) return null;
+      final failure = e is CommandFailure
+          ? e
+          : const CommandFailure(
+              CommandFailureKind.unconfirmed,
+              'Hasil perintah belum terbaca. Muat ulang untuk melihat status '
+              'perangkat.',
+            );
+      // Perangkat bisa saja sudah bergerak (ack terlambat, ditolak setengah
+      // jalan): ambil lagi status yang dikonfirmasi, jangan menebak.
+      try {
+        final confirmed = await _service.fetchControllableDevices();
+        if (_disposed == true) return failure;
+        _devices = confirmed;
+      } catch (_) {}
       _logs = [
-        ControlLog(
-          id: 'failed-${DateTime.now().millisecondsSinceEpoch}',
-          deviceName: device.name,
-          commandLabel: pendingLabel,
-          timestamp: DateTime.now(),
-          status: CommandExecutionStatus.failed,
-          actor: 'Mobile App',
-        ),
+        localLog(CommandExecutionStatus.failed),
         ..._logs.where((l) => l.id != tempLog.id),
       ];
-      _busyIds.remove(device.id);
+      _phases.remove(device.id);
       notifyListeners();
-      return false;
+      return failure;
     }
+
+    if (_disposed == true) return null;
+    _devices = [
+      for (final d in _devices)
+        if (d.id == device.id) updated else d,
+    ];
+    // Perintah sudah dikonfirmasi; gagal memuat riwayat tidak mengubah itu.
+    try {
+      final logs = await _service.fetchControlLogs();
+      if (_disposed == true) return null;
+      _logs = logs;
+    } catch (_) {
+      _logs = [
+        localLog(CommandExecutionStatus.success),
+        ..._logs.where((l) => l.id != tempLog.id),
+      ];
+    }
+    _phases.remove(device.id);
+    notifyListeners();
+    return null;
   }
 
   @override

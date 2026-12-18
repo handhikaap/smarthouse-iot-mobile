@@ -6,6 +6,7 @@ import '../../models/subsystem_status.dart';
 import '../../providers/dashboard_provider.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/alert_banner.dart';
+import '../../widgets/motion_widgets.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/subsystem_card.dart';
 import '../subsystem_detail/subsystem_detail_screen.dart';
@@ -29,16 +30,23 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: _buildBody(context, vm),
+      body: StateSwitcher(child: _buildBody(context, vm)),
     );
   }
 
   Widget _buildBody(BuildContext context, DashboardProvider vm) {
     if (vm.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingSkeleton(
+        key: ValueKey('loading'),
+        blockHeights: [188, 32, 132, 172, 152, 132],
+      );
     }
     if (vm.error != null && vm.subsystems.isEmpty) {
-      return ErrorRetry(message: vm.error!, onRetry: vm.refresh);
+      return ErrorRetry(
+        key: const ValueKey('error'),
+        message: vm.error!,
+        onRetry: vm.refresh,
+      );
     }
 
     final c = context.house;
@@ -50,32 +58,52 @@ class DashboardScreen extends StatelessWidget {
       );
     }
 
+    final lastUpdatedText = vm.lastUpdated != null
+        ? _formatClock(vm.lastUpdated!)
+        : '--:--:--';
+    // Pembaruan terakhir gagal: angka di layar adalah salinan lama.
+    final isStale = vm.error != null;
+
     return RefreshIndicator(
+      key: const ValueKey('content'),
       onRefresh: vm.refresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          RevealIf(
+            visible: isStale,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: StaleDataBanner(
+                message:
+                    'Menampilkan data terakhir pukul $lastUpdatedText. '
+                    'Mencoba lagi otomatis.',
+                onRetry: vm.refresh,
+              ),
+            ),
+          ),
           _HousePanel(
             subsystems: vm.subsystems,
             onlineCount: vm.onlineCount,
-            lastUpdatedText: vm.lastUpdated != null
-                ? _formatClock(vm.lastUpdated!)
-                : '--:--:--',
+            lastUpdatedText: lastUpdatedText,
+            isStale: isStale,
             onOpen: openDetail,
           ),
-          if (vm.alerts.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            AlertBanner(titles: vm.alerts.map((s) => s.title).toList()),
-          ],
+          RevealIf(
+            visible: vm.alerts.isNotEmpty,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: AlertBanner(
+                titles: vm.alerts.map((s) => s.title).toList(),
+              ),
+            ),
+          ),
           const SizedBox(height: 32),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                'Subsistem',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('Subsistem', style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
               Text(
                 'Ketuk untuk melihat grafik',
@@ -105,12 +133,14 @@ class _HousePanel extends StatelessWidget {
   final List<SubsystemStatus> subsystems;
   final int onlineCount;
   final String lastUpdatedText;
+  final bool isStale;
   final ValueChanged<SubsystemType> onOpen;
 
   const _HousePanel({
     required this.subsystems,
     required this.onlineCount,
     required this.lastUpdatedText,
+    required this.isStale,
     required this.onOpen,
   });
 
@@ -142,13 +172,17 @@ class _HousePanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _headline,
-                  style: TextStyle(
-                    fontSize: 24,
-                    height: 1.2,
-                    fontWeight: FontWeight.w500,
-                    color: hasAlert ? c.negative : c.textPrimary,
+                ValueChange(
+                  value: _headline,
+                  child: AnimatedDefaultTextStyle(
+                    duration: context.motion.micro,
+                    style: TextStyle(
+                      fontSize: 24,
+                      height: 1.2,
+                      fontWeight: FontWeight.w500,
+                      color: hasAlert ? c.negative : c.textPrimary,
+                    ),
+                    child: Text(_headline),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -157,7 +191,7 @@ class _HousePanel extends StatelessWidget {
                   'diperbarui $lastUpdatedText',
                   style: TextStyle(
                     fontSize: 13,
-                    color: c.textMuted,
+                    color: isStale ? c.caution : c.textMuted,
                     fontFeatures: tabularFigures,
                   ),
                 ),
@@ -194,11 +228,11 @@ class _LampCell extends StatelessWidget {
   const _LampCell({required this.status, required this.onTap});
 
   String get _shortName => switch (status.type) {
-        SubsystemType.parking => 'Parkir',
-        SubsystemType.laundryLight => 'Jemuran',
-        SubsystemType.safety => 'Keamanan',
-        SubsystemType.energy => 'Energi',
-      };
+    SubsystemType.parking => 'Parkir',
+    SubsystemType.laundryLight => 'Jemuran',
+    SubsystemType.safety => 'Keamanan',
+    SubsystemType.energy => 'Energi',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -229,11 +263,15 @@ class _LampCell extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              stateText,
-              style: TextStyle(
-                fontSize: 12,
-                color: tone == LampTone.alert ? c.negative : c.textMuted,
+            ValueChange(
+              value: stateText,
+              alignment: Alignment.center,
+              child: Text(
+                stateText,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: tone == LampTone.alert ? c.negative : c.textMuted,
+                ),
               ),
             ),
           ],

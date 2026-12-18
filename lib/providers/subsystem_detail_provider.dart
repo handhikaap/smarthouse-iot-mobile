@@ -18,7 +18,11 @@ class SubsystemDetailProvider extends ChangeNotifier {
   List<SensorSeries> _seriesList = [];
   int _selectedSeriesIndex = 0;
   bool _isLoading = true;
+  bool? _disposed;
   String? _error;
+
+  /// Periode bisa diganti cepat; hanya jawaban permintaan terakhir yang dipakai.
+  int _requestSeq = 0;
 
   HistoryPeriod get period => _period;
   List<SensorSeries> get seriesList => _seriesList;
@@ -33,16 +37,20 @@ class SubsystemDetailProvider extends ChangeNotifier {
   }
 
   Future<void> loadHistory() async {
+    final seq = ++_requestSeq;
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
-      _seriesList = await _service.fetchHistory(subsystemType, _period);
+      final result = await _service.fetchHistory(subsystemType, _period);
+      if (_disposed == true || seq != _requestSeq) return;
+      _seriesList = result;
       if (_selectedSeriesIndex >= _seriesList.length) {
         _selectedSeriesIndex = 0;
       }
     } catch (e) {
+      if (_disposed == true || seq != _requestSeq) return;
       _error = 'Gagal memuat riwayat data.';
     }
 
@@ -61,5 +69,11 @@ class SubsystemDetailProvider extends ChangeNotifier {
     if (_selectedSeriesIndex == index) return;
     _selectedSeriesIndex = index;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

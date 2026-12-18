@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../models/subsystem_status.dart';
 import '../services/smart_house_service.dart';
@@ -10,9 +10,29 @@ import '../services/smart_house_service.dart';
 class DashboardProvider extends ChangeNotifier {
   final SmartHouseService _service;
   Timer? _timer;
+  late final AppLifecycleListener _lifecycle;
+
+  /// Nomor permintaan terakhir yang hasilnya sudah dipakai. Jawaban lama yang
+  /// tiba belakangan (jaringan lambat) dibuang agar tidak menimpa data baru.
+  int _requestSeq = 0;
+  int _appliedSeq = 0;
 
   DashboardProvider(this._service) {
     refresh();
+    _startTimer();
+    // Di latar belakang tidak ada yang melihat Dashboard: hemat baterai/kuota.
+    // Notifikasi bahaya tetap dipantau NotificationProvider.
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _timer?.cancel(),
+      onShow: () {
+        refresh();
+        _startTimer();
+      },
+    );
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
     // Perbarui data otomatis tiap 5 detik.
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => refresh());
   }
@@ -33,14 +53,16 @@ class DashboardProvider extends ChangeNotifier {
       _subsystems.where((s) => s.hasAlert).toList();
 
   Future<void> refresh() async {
+    final seq = ++_requestSeq;
     try {
       final result = await _service.fetchSubsystems();
-      if (_disposed == true) return;
+      if (_disposed == true || seq < _appliedSeq) return;
+      _appliedSeq = seq;
       _subsystems = result;
       _error = null;
       _lastUpdated = DateTime.now();
     } catch (e) {
-      if (_disposed == true) return;
+      if (_disposed == true || seq < _appliedSeq) return;
       _error = 'Gagal memuat data. Periksa koneksi.';
     }
     _isLoading = false;
@@ -51,6 +73,7 @@ class DashboardProvider extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel(); // hentikan timer agar tidak bocor memori
+    _lifecycle.dispose();
     super.dispose();
   }
 }

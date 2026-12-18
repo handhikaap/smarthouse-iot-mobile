@@ -11,39 +11,44 @@ class AlertBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.house;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.negative.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.negative.withValues(alpha: 0.24)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.warning_amber_rounded, size: 20, color: c.negative),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Peringatan: ${titles.join(', ')}',
-                  style: TextStyle(
-                    color: c.negative,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
+    // Bahaya baru dibacakan TalkBack/VoiceOver tanpa harus difokuskan.
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: c.negative.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: c.negative.withValues(alpha: 0.24)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.warning_amber_rounded, size: 20, color: c.negative),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Peringatan: ${titles.join(', ')}',
+                    style: TextStyle(
+                      color: c.negative,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 14,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Buka subsistem terkait untuk melihat detail sensor',
-                  style: TextStyle(color: c.textSecondary, fontSize: 13),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    'Buka subsistem terkait untuk melihat detail sensor',
+                    style: TextStyle(color: c.textSecondary, fontSize: 13),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

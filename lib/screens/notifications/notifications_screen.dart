@@ -6,6 +6,7 @@ import '../../providers/notification_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/notification_tile.dart';
 import '../../widgets/error_retry.dart';
+import '../../widgets/motion_widgets.dart';
 import '../subsystem_detail/subsystem_detail_screen.dart';
 
 /// Halaman daftar Notifikasi & Peringatan Sistem, dilengkapi sakelar ON/OFF cepat.
@@ -35,7 +36,7 @@ class NotificationsScreen extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: _buildBody(context, vm, settings),
+      body: StateSwitcher(child: _buildBody(context, vm, settings)),
     );
   }
 
@@ -45,45 +46,53 @@ class NotificationsScreen extends StatelessWidget {
     SettingsProvider settings,
   ) {
     if (vm.isLoading && settings.alertsEnabled) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingSkeleton(
+        key: ValueKey('loading'),
+        blockHeights: [72, 36, 112, 112, 112],
+      );
     }
     if (vm.error != null && vm.notifications.isEmpty) {
-      return ErrorRetry(message: vm.error!, onRetry: vm.refresh);
+      return ErrorRetry(
+        key: const ValueKey('error'),
+        message: vm.error!,
+        onRetry: vm.refresh,
+      );
     }
 
     final c = context.house;
     final items = vm.notifications;
 
     Widget emptyState(IconData icon, String title, [String? body]) => Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: Column(
-              children: [
-                Icon(icon, size: 32, color: c.textMuted),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: c.textPrimary,
-                  ),
-                ),
-                if (body != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    body,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: c.textSecondary),
-                  ),
-                ],
-              ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(
+          children: [
+            Icon(icon, size: 32, color: c.textMuted),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
-          ),
-        );
+            if (body != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: c.textSecondary),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
 
     return RefreshIndicator(
+      key: const ValueKey('content'),
       onRefresh: vm.refresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

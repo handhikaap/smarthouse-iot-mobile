@@ -78,3 +78,65 @@ class ControlLog {
     required this.actor,
   });
 }
+
+/// Tahap perintah yang sedang berjalan, untuk ditampilkan di kartu perangkat.
+/// Status fisik perangkat tidak pernah ikut berubah sebelum perangkat
+/// mengonfirmasi; tahap ini hanya memberi tahu perintah sedang di mana.
+enum CommandPhase {
+  /// Perintah sedang ditulis ke server.
+  sending('Mengirim perintah ke server'),
+
+  /// Server menerima perintah; menunggu ack dari ESP32 lewat bridge MQTT.
+  awaitingDevice('Menunggu konfirmasi perangkat');
+
+  final String label;
+  const CommandPhase(this.label);
+}
+
+/// Jenis kegagalan perintah. Dibedakan agar pengguna tahu apakah perintah
+/// mungkin sudah dijalankan perangkat atau pasti tidak.
+enum CommandFailureKind {
+  /// Tidak sampai ke perangkat (internet, server, atau broker MQTT putus).
+  unreachable('Tidak terkirim'),
+
+  /// Terkirim, tetapi perangkat tidak menjawab dalam batas waktu.
+  timeout('Tidak ada respons'),
+
+  /// Perangkat menjawab dan menolak perintah.
+  rejected('Ditolak perangkat'),
+
+  /// Koneksi putus saat menunggu jawaban: hasil di perangkat tidak diketahui.
+  unconfirmed('Belum terkonfirmasi'),
+
+  /// Perintah sebelumnya untuk perangkat ini masih berjalan.
+  busy('Masih diproses');
+
+  final String label;
+  const CommandFailureKind(this.label);
+}
+
+class CommandFailure implements Exception {
+  final CommandFailureKind kind;
+  final String message;
+
+  const CommandFailure(this.kind, this.message);
+
+  /// Memetakan kolom `device_commands.error` yang ditulis bridge
+  /// (lihat `failCommand` dan `handleAck` di backend/bridge/src/index.ts).
+  factory CommandFailure.fromBridgeError(String? error) {
+    final text = (error == null || error.trim().isEmpty)
+        ? 'Perintah gagal.'
+        : error.trim();
+    final lower = text.toLowerCase();
+    if (lower.contains('tidak merespons') || lower.contains('kedaluwarsa')) {
+      return CommandFailure(CommandFailureKind.timeout, text);
+    }
+    if (lower.contains('broker') || lower.contains('mqtt')) {
+      return CommandFailure(CommandFailureKind.unreachable, text);
+    }
+    return CommandFailure(CommandFailureKind.rejected, text);
+  }
+
+  @override
+  String toString() => '${kind.label}: $message';
+}

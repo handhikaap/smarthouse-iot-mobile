@@ -1,4 +1,9 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+
+import 'app_motion.dart';
+
+export 'app_motion.dart';
 
 /// Sistem desain Smart House 1.
 ///
@@ -119,6 +124,19 @@ class AppTheme {
       scaffoldBackgroundColor: c.canvas,
       textTheme: text,
       extensions: [c],
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: const MotionAwarePageTransitionsBuilder(
+            PredictiveBackPageTransitionsBuilder(),
+          ),
+          TargetPlatform.iOS: const MotionAwarePageTransitionsBuilder(
+            CupertinoPageTransitionsBuilder(),
+          ),
+          TargetPlatform.windows: MotionAwarePageTransitionsBuilder(
+            ZoomPageTransitionsBuilder(),
+          ),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: c.canvas,
         foregroundColor: c.textPrimary,

@@ -9,6 +9,7 @@ import '../../providers/subsystem_detail_provider.dart';
 import '../../services/smart_house_service.dart';
 import '../../widgets/error_retry.dart';
 import '../../widgets/history_line_chart.dart';
+import '../../widgets/motion_widgets.dart';
 import '../../widgets/stats_summary_grid.dart';
 import '../../widgets/status_chip.dart';
 
@@ -94,7 +95,20 @@ class _SubsystemDetailView extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
-            _buildHistorySection(context, detailVm, lineColor),
+            StateSwitcher(
+              child: KeyedSubtree(
+                // Kunci per keadaan + periode + parameter: ganti periode atau
+                // parameter memudar silang, bukan garis yang melengkung dari
+                // data lama ke data baru (itu mengarang nilai antara).
+                key: ValueKey((
+                  detailVm.isLoading,
+                  detailVm.error,
+                  detailVm.period,
+                  detailVm.selectedSeriesIndex,
+                )),
+                child: _buildHistorySection(context, detailVm, lineColor),
+              ),
+            ),
           ],
         ),
       ),
@@ -109,9 +123,9 @@ class _SubsystemDetailView extends StatelessWidget {
     final c = context.house;
 
     if (vm.isLoading) {
-      return const SizedBox(
-        height: 280,
-        child: Center(child: CircularProgressIndicator()),
+      return const LoadingSkeleton(
+        padding: EdgeInsets.zero,
+        blockHeights: [300, 160],
       );
     }
     if (vm.error != null) {
@@ -282,13 +296,17 @@ class _LiveMetricsCard extends StatelessWidget {
                           ),
                         ),
                         const Spacer(),
-                        Text(
-                          '${m.value} ${m.unit}'.trim(),
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: c.textPrimary,
-                            fontFeatures: tabularFigures,
+                        ValueChange(
+                          value: m.value,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(
+                            '${m.value} ${m.unit}'.trim(),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: c.textPrimary,
+                              fontFeatures: tabularFigures,
+                            ),
                           ),
                         ),
                       ],

@@ -89,6 +89,10 @@ class HistoryLineChart extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(right: 8, top: 12),
         child: LineChart(
+          // Kartu ini dibuat ulang per periode/parameter (lihat layar detail),
+          // jadi animasi bawaan hanya menggambar masuk, bukan memelintir data.
+          duration: context.motion.value,
+          curve: HouseMotion.enter,
           LineChartData(
             minX: minX,
             maxX: maxX,
@@ -101,6 +105,26 @@ class HistoryLineChart extends StatelessWidget {
                   FlLine(color: c.hairline, strokeWidth: 1),
             ),
             borderData: FlBorderData(show: false),
+            // Garis rata-rata periode (dari data mentah bila ada) sebagai acuan
+            // membaca naik-turun; putus-putus agar tidak dikira data.
+            extraLinesData: ExtraLinesData(
+              horizontalLines: [
+                if (series.average >= minY && series.average <= maxY)
+                  HorizontalLine(
+                    y: series.average,
+                    color: c.textMuted.withValues(alpha: 0.6),
+                    strokeWidth: 1,
+                    dashArray: const [4, 4],
+                    label: HorizontalLineLabel(
+                      show: true,
+                      alignment: Alignment.topRight,
+                      padding: const EdgeInsets.only(right: 4, bottom: 2),
+                      style: axisStyle,
+                      labelResolver: (_) => 'rata-rata',
+                    ),
+                  ),
+              ],
+            ),
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(
                 sideTitles: SideTitles(showTitles: false),

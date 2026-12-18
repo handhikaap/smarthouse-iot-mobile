@@ -272,28 +272,48 @@ class SupabaseSmartHouseService implements SmartHouseService {
     required ControlDeviceId deviceId,
     bool? targetActive,
     bool? targetAutoMode,
+    void Function()? onAccepted,
   }) async {
     final dbId = _deviceToDb(deviceId);
-    final inserted = await _client
-        .from('device_commands')
-        .insert({
-          'device_id': dbId,
-          'target_active': ?targetActive,
-          'target_auto_mode': ?targetAutoMode,
-          'actor': 'Mobile App',
-        })
-        .select('id')
-        .single();
-    final commandId = inserted['id'] as String;
+    final String commandId;
+    try {
+      final inserted = await _client
+          .from('device_commands')
+          .insert({
+            'device_id': dbId,
+            'target_active': ?targetActive,
+            'target_auto_mode': ?targetAutoMode,
+            'actor': 'Mobile App',
+          })
+          .select('id')
+          .single();
+      commandId = inserted['id'] as String;
+    } catch (_) {
+      throw const CommandFailure(
+        CommandFailureKind.unreachable,
+        'Perintah tidak sampai ke server. Periksa koneksi internet.',
+      );
+    }
+    onAccepted?.call();
 
     final deadline = DateTime.now().add(_commandTimeout);
     while (DateTime.now().isBefore(deadline)) {
       await Future.delayed(_pollInterval);
-      final command = await _client
-          .from('device_commands')
-          .select('status, error')
-          .eq('id', commandId)
-          .single();
+      final Map<String, dynamic> command;
+      try {
+        command = await _client
+            .from('device_commands')
+            .select('status, error')
+            .eq('id', commandId)
+            .single();
+      } catch (_) {
+        // Perintah sudah tersimpan; bridge mungkin tetap mengirimnya.
+        throw const CommandFailure(
+          CommandFailureKind.unconfirmed,
+          'Koneksi terputus saat menunggu perangkat. Periksa status perangkat '
+          'sebelum mengulang.',
+        );
+      }
 
       switch (command['status']) {
         case 'success':
@@ -304,10 +324,14 @@ class SupabaseSmartHouseService implements SmartHouseService {
               .single();
           return _deviceFromRow(row)!;
         case 'failed':
-          throw Exception(command['error'] as String? ?? 'Perintah gagal.');
+          throw CommandFailure.fromBridgeError(command['error'] as String?);
       }
     }
-    throw Exception('Perangkat tidak merespons.');
+    // Bridge menandai gagal setelah 10 detik; tanpa itu, bridge ikut mati.
+    throw const CommandFailure(
+      CommandFailureKind.timeout,
+      'Perangkat dan bridge tidak merespons.',
+    );
   }
 
   // ---------------------------------------------------------------------------

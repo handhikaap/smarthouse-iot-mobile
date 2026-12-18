@@ -9,6 +9,7 @@ import '../../providers/notification_provider.dart';
 import '../../widgets/control_log_tile.dart';
 import '../../widgets/device_control_card.dart';
 import '../../widgets/error_retry.dart';
+import '../../widgets/motion_widgets.dart';
 
 /// Halaman Controlling Perangkat & Riwayat Perintah.
 class ControlScreen extends StatelessWidget {
@@ -30,25 +31,46 @@ class ControlScreen extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: _buildBody(context, vm),
+      body: StateSwitcher(child: _buildBody(context, vm)),
     );
   }
 
   Widget _buildBody(BuildContext context, ControlProvider vm) {
-    if (vm.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+    // Muat ulang dengan perangkat sudah tampil: tetap tampilkan isi, jangan
+    // kembali ke kerangka (status perangkat jangan sampai "hilang" sesaat).
+    if (vm.isLoading && vm.devices.isEmpty) {
+      return const LoadingSkeleton(
+        key: ValueKey('loading'),
+        blockHeights: [40, 196, 196, 196, 196],
+      );
     }
     if (vm.error != null && vm.devices.isEmpty) {
-      return ErrorRetry(message: vm.error!, onRetry: vm.loadAll);
+      return ErrorRetry(
+        key: const ValueKey('error'),
+        message: vm.error!,
+        onRetry: vm.loadAll,
+      );
     }
 
     final c = context.house;
 
     return RefreshIndicator(
+      key: const ValueKey('content'),
       onRefresh: vm.loadAll,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          RevealIf(
+            visible: vm.error != null,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: StaleDataBanner(
+                message:
+                    'Status perangkat di bawah mungkin bukan yang terbaru.',
+                onRetry: vm.loadAll,
+              ),
+            ),
+          ),
           Text('Perangkat', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
@@ -59,7 +81,7 @@ class ControlScreen extends StatelessWidget {
           for (final device in vm.devices) ...[
             DeviceControlCard(
               device: device,
-              isBusy: vm.isDeviceBusy(device.id),
+              phase: vm.phaseOf(device.id),
               onToggleAutoMode: (nextAuto) =>
                   _handleAutoToggle(context, vm, device, nextAuto),
               onTriggerAction: (targetActive) =>
@@ -85,13 +107,18 @@ class ControlScreen extends StatelessWidget {
             )
           else
             Card(
-              child: Column(
-                children: [
-                  for (var i = 0; i < vm.logs.length; i++) ...[
-                    ControlLogTile(log: vm.logs[i]),
-                    if (i < vm.logs.length - 1) const Divider(),
+              child: AnimatedSize(
+                duration: context.motion.layout,
+                curve: HouseMotion.standard,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < vm.logs.length; i++) ...[
+                      ControlLogTile(log: vm.logs[i]),
+                      if (i < vm.logs.length - 1) const Divider(),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
         ],
@@ -105,12 +132,18 @@ class ControlScreen extends StatelessWidget {
     ControllableDevice device,
     bool nextAuto,
   ) async {
-    final ok = await vm.executeCommand(
+    final failure = await vm.executeCommand(
       device: device,
       targetAutoMode: nextAuto,
     );
     if (!context.mounted) return;
-    _afterCommand(context, ok, '${device.name}: mode diperbarui');
+    _afterCommand(
+      context,
+      device,
+      failure,
+      '${device.name}: ${nextAuto ? 'mode otomatis' : 'mode manual'} '
+      'dikonfirmasi perangkat',
+    );
   }
 
   Future<void> _handleManualAction(
@@ -133,15 +166,30 @@ class ControlScreen extends StatelessWidget {
       if (confirmed != true || !context.mounted) return;
     }
 
-    final ok = await vm.executeCommand(
+    final failure = await vm.executeCommand(
       device: device,
       targetActive: targetActive,
     );
     if (!context.mounted) return;
-    _afterCommand(context, ok, '${device.name}: $actionText berhasil');
+    _afterCommand(
+      context,
+      device,
+      failure,
+      '${device.name}: $actionText dikonfirmasi perangkat',
+    );
   }
 
-  void _afterCommand(BuildContext context, bool ok, String successMsg) {
+  void _afterCommand(
+    BuildContext context,
+    ControllableDevice device,
+    CommandFailure? failure,
+    String successMsg,
+  ) {
+    if (failure == null) {
+      HouseHaptics.confirmed();
+    } else {
+      HouseHaptics.failed();
+    }
     // Segarkan juga Dashboard dan Notifikasi agar status langsung sinkron.
     context.read<DashboardProvider>().refresh();
     context.read<NotificationProvider>().refresh();
@@ -150,8 +198,13 @@ class ControlScreen extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(ok ? successMsg : 'Gagal mengirim perintah'),
-          duration: const Duration(seconds: 2),
+          content: Text(
+            failure == null
+                ? successMsg
+                : '${device.name} · ${failure.kind.label}. ${failure.message}',
+          ),
+          // Pesan gagal lebih panjang dan perlu dibaca sampai habis.
+          duration: Duration(seconds: failure == null ? 2 : 5),
         ),
       );
   }

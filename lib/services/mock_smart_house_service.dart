@@ -331,8 +331,11 @@ class MockSmartHouseService implements SmartHouseService {
     required ControlDeviceId deviceId,
     bool? targetActive,
     bool? targetAutoMode,
+    void Function()? onAccepted,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 150));
+    onAccepted?.call();
+    await Future.delayed(const Duration(milliseconds: 350));
 
     final current = _devices[deviceId]!;
     final updated = current.copyWith(

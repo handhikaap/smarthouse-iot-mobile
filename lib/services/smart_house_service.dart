@@ -29,10 +29,14 @@ abstract class SmartHouseService {
 
   Future<List<ControlLog>> fetchControlLogs();
 
+  /// Selesai dengan status perangkat yang sudah dikonfirmasi ESP32.
+  /// [onAccepted] dipanggil saat server sudah menyimpan perintah dan kini
+  /// menunggu perangkat. Gagal: melempar [CommandFailure].
   Future<ControllableDevice> sendDeviceCommand({
     required ControlDeviceId deviceId,
     bool? targetActive,
     bool? targetAutoMode,
+    void Function()? onAccepted,
   });
 
   Future<List<AppNotification>> fetchNotifications();

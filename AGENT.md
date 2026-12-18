@@ -32,7 +32,8 @@ SmartHouseService (data) -> Provider (state & logika) -> Screen & Widget (UI mur
    - Kredensial dibaca dari `--dart-define-from-file=supabase.env.json`; jangan menulis URL/key di kode.
 3. **Pertahankan pemisahan widget**: jika sebuah komponen UI dipakai ulang atau melebihi ~80 baris, pecah ke `lib/widgets/` atau private widget class yang rapi.
 4. **Semua model di `lib/models/` harus immutable (`final`)** dengan `copyWith(...)` bila perlu diperbarui.
-5. **Konsistensi Tema Terang & Gelap**: gunakan warna/border dari `AppTheme` (`AppTheme.cardBorder(context)`, `AppTheme.subtleFill(context)`) atau `Theme.of(context).colorScheme`. Hindari hardcode `Colors.white` / `Colors.black` pada permukaan kartu.
+5. **Gerak/animasi**: ambil durasi & kurva dari `context.motion` (`lib/core/theme/app_motion.dart`), jangan hardcode `Duration`. Pakai widget di `lib/widgets/motion_widgets.dart` (`StateSwitcher`, `ValueChange`, `RevealIf`, `LoadingSkeleton`, `AmbientPulse`). Status perangkat di UI hanya berubah dari jawaban perangkat (ack), tidak pernah dari tombol yang ditekan.
+6. **Konsistensi Tema Terang & Gelap**: gunakan warna/border dari `AppTheme` (`AppTheme.cardBorder(context)`, `AppTheme.subtleFill(context)`) atau `Theme.of(context).colorScheme`. Hindari hardcode `Colors.white` / `Colors.black` pada permukaan kartu.
 
 ---
 
