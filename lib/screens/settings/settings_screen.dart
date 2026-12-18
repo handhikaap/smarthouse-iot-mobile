@@ -81,12 +81,29 @@ class SettingsScreen extends StatelessWidget {
           Card(
             child: Column(
               children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.dark_mode_outlined),
-                  title: const Text('Mode gelap'),
-                  subtitle: const Text('Tampilan terang atau gelap'),
-                  value: settings.isDarkMode,
-                  onChanged: settings.setDarkMode,
+                ListTile(
+                  leading: const Icon(Icons.dark_mode_outlined),
+                  title: const Text('Tema'),
+                  // Wrap: pada teks besar chip turun baris, tidak meluap.
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (mode, label) in const [
+                          (ThemeMode.system, 'Sistem'),
+                          (ThemeMode.light, 'Terang'),
+                          (ThemeMode.dark, 'Gelap'),
+                        ])
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: settings.themeMode == mode,
+                            onSelected: (_) => settings.setThemeMode(mode),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
                 const Divider(),
                 SwitchListTile(

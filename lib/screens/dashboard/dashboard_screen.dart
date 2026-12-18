@@ -104,10 +104,14 @@ class DashboardScreen extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text('Subsistem', style: Theme.of(context).textTheme.titleMedium),
-              const Spacer(),
-              Text(
-                'Ketuk untuk melihat grafik',
-                style: TextStyle(fontSize: 12, color: c.textMuted),
+              const SizedBox(width: 12),
+              // Expanded: pada teks besar petunjuk ini turun baris, tidak meluap.
+              Expanded(
+                child: Text(
+                  'Ketuk untuk melihat grafik',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 12, color: c.textMuted),
+                ),
               ),
             ],
           ),
@@ -199,21 +203,39 @@ class _HousePanel extends StatelessWidget {
             ),
           ),
           const Divider(),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < subsystems.length; i++) ...[
-                  if (i > 0) const VerticalDivider(width: 1),
-                  Expanded(
-                    child: _LampCell(
-                      status: subsystems[i],
-                      onTap: () => onOpen(subsystems[i].type),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Teks diperbesar (aksesibilitas): 4 kolom tidak muat dan nama
+              // terpotong, jadi lampu disusun 2×2. Lebar perlu ≈ "Keamanan".
+              final needed =
+                  MediaQuery.textScalerOf(context).scale(13) * 4.6 + 16;
+              final perRow = constraints.maxWidth / 4 >= needed ? 4 : 2;
+              return Column(
+                children: [
+                  for (var r = 0; r < subsystems.length; r += perRow) ...[
+                    if (r > 0) const Divider(),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = r; i < r + perRow; i++) ...[
+                            if (i > r) const VerticalDivider(width: 1),
+                            Expanded(
+                              child: i < subsystems.length
+                                  ? _LampCell(
+                                      status: subsystems[i],
+                                      onTap: () => onOpen(subsystems[i].type),
+                                    )
+                                  : const SizedBox(),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
+              );
+            },
           ),
         ],
       ),

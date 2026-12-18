@@ -15,10 +15,14 @@ class SettingsProvider extends ChangeNotifier {
 
   final SharedPreferences? _prefs;
 
+  // Tema: kunci tidak ada = ikuti sistem; true/false = gelap/terang pilihan
+  // pengguna (format lama tetap terbaca).
   SettingsProvider([this._prefs])
-    : _themeMode = (_prefs?.getBool(_keyDarkMode) ?? false)
-          ? ThemeMode.dark
-          : ThemeMode.light,
+    : _themeMode = switch (_prefs?.getBool(_keyDarkMode)) {
+        null => ThemeMode.system,
+        true => ThemeMode.dark,
+        false => ThemeMode.light,
+      },
       _alertsEnabled = _prefs?.getBool(_keyAlertsEnabled) ?? true,
       _serverBaseUrl =
           _prefs?.getString(_keyServerBaseUrl) ?? defaultServerBaseUrl;
@@ -29,14 +33,16 @@ class SettingsProvider extends ChangeNotifier {
 
   String get serverBaseUrl => _serverBaseUrl;
   ThemeMode get themeMode => _themeMode;
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
   bool get alertsEnabled => _alertsEnabled;
 
-  void setDarkMode(bool isDark) {
-    final next = isDark ? ThemeMode.dark : ThemeMode.light;
-    if (_themeMode == next) return;
-    _themeMode = next;
-    _prefs?.setBool(_keyDarkMode, isDark);
+  void setThemeMode(ThemeMode mode) {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    if (mode == ThemeMode.system) {
+      _prefs?.remove(_keyDarkMode);
+    } else {
+      _prefs?.setBool(_keyDarkMode, mode == ThemeMode.dark);
+    }
     notifyListeners();
   }
 

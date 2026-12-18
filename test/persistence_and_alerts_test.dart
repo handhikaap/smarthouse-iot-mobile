@@ -50,10 +50,10 @@ void main() {
     test('mode gelap, notifikasi, dan URL server tersimpan setelah aplikasi ditutup', () async {
       SharedPreferences.setMockInitialValues({});
       final first = SettingsProvider(await SharedPreferences.getInstance());
-      expect(first.isDarkMode, isFalse);
+      expect(first.themeMode, ThemeMode.system);
       expect(first.alertsEnabled, isTrue);
 
-      first.setDarkMode(true);
+      first.setThemeMode(ThemeMode.dark);
       first.setAlertsEnabled(false);
       expect(first.updateServerUrl('https://contoh.id/api/'), isTrue);
 
@@ -62,11 +62,16 @@ void main() {
       expect(reopened.themeMode, ThemeMode.dark);
       expect(reopened.alertsEnabled, isFalse);
       expect(reopened.serverBaseUrl, 'https://contoh.id/api');
+
+      // Kembali ke "Sistem" menghapus pilihan, bukan menyimpan terang.
+      reopened.setThemeMode(ThemeMode.system);
+      final third = SettingsProvider(await SharedPreferences.getInstance());
+      expect(third.themeMode, ThemeMode.system);
     });
 
     test('tanpa penyimpanan memakai nilai bawaan', () {
       final settings = SettingsProvider();
-      expect(settings.themeMode, ThemeMode.light);
+      expect(settings.themeMode, ThemeMode.system);
       expect(settings.alertsEnabled, isTrue);
       expect(settings.serverBaseUrl, SettingsProvider.defaultServerBaseUrl);
     });

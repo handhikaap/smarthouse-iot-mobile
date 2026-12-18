@@ -208,15 +208,17 @@ class _SubsystemDetailView extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Text(
-                        _formatTimestamp(recentPoints[i].timestamp),
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: c.textSecondary,
-                          fontFeatures: tabularFigures,
+                      Expanded(
+                        child: Text(
+                          _formatTimestamp(recentPoints[i].timestamp),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: c.textSecondary,
+                            fontFeatures: tabularFigures,
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 12),
                       Text(
                         '${recentPoints[i].value} ${series.unit}'.trim(),
                         style: TextStyle(
@@ -288,14 +290,16 @@ class _LiveMetricsCard extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Text(
-                          m.label,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: c.textSecondary,
+                        Expanded(
+                          child: Text(
+                            m.label,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: c.textSecondary,
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 12),
                         ValueChange(
                           value: m.value,
                           alignment: AlignmentDirectional.centerEnd,

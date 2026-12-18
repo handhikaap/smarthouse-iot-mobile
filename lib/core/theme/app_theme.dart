@@ -29,7 +29,8 @@ class AppTheme {
     accent: _accentLight,
     onAccent: Color(0xFFFFFFFF),
     positive: Color(0xFF15803D),
-    negative: Color(0xFFDC2626),
+    // B91C1C (bukan DC2626): teks merah tetap >= 4.5:1 di atas tint banner bahaya.
+    negative: Color(0xFFB91C1C),
     onNegative: Color(0xFFFFFFFF),
     caution: Color(0xFFB45309),
   );
@@ -264,11 +265,23 @@ class AppTheme {
           ),
         ),
       ),
+      // Posisi OFF memakai `outline` (= hairline, 1.2:1) untuk kenop & tepi
+      // jalur: hampir tak terlihat. textMuted memberi >= 3:1 (WCAG 1.4.11).
+      // null = kembali ke bawaan M3 (ON dan nonaktif).
       switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ||
+                  states.contains(WidgetState.disabled)
+              ? null
+              : c.textMuted,
+        ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? Colors.transparent
-              : c.hairline,
+              : states.contains(WidgetState.disabled)
+              ? null
+              : c.textMuted,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(

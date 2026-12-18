@@ -22,11 +22,6 @@ class NotificationsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Notifikasi'),
         actions: [
-          if (settings.alertsEnabled && vm.unreadCount > 0)
-            TextButton(
-              onPressed: vm.markAllAsRead,
-              child: const Text('Tandai dibaca'),
-            ),
           if (settings.alertsEnabled)
             IconButton(
               tooltip: 'Muat ulang',
@@ -124,19 +119,28 @@ class NotificationsScreen extends StatelessWidget {
               'Nyalakan sakelar di atas untuk menerima peringatan sensor lagi',
             )
           else ...[
-            Row(
+            // Wrap: pada teks besar chip dan tombol turun baris, tidak meluap.
+            // "Tandai dibaca" di sini, bukan di AppBar yang sempit.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ChoiceChip(
                   label: const Text('Semua'),
                   selected: !vm.onlyUnread,
                   onSelected: (_) => vm.setOnlyUnread(false),
                 ),
-                const SizedBox(width: 8),
                 ChoiceChip(
                   label: Text('Belum dibaca · ${vm.unreadCount}'),
                   selected: vm.onlyUnread,
                   onSelected: (_) => vm.setOnlyUnread(true),
                 ),
+                if (vm.unreadCount > 0)
+                  TextButton(
+                    onPressed: vm.markAllAsRead,
+                    child: const Text('Tandai dibaca'),
+                  ),
               ],
             ),
             const SizedBox(height: 12),

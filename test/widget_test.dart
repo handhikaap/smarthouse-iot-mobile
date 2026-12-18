@@ -64,7 +64,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Handhika Adhitya'), findsOneWidget);
-    expect(find.text('Mode gelap'), findsOneWidget);
+    expect(find.text('Tema'), findsOneWidget);
+    expect(find.text('Sistem'), findsOneWidget);
     expect(find.text('Alamat server API'), findsOneWidget);
 
     await tester.tap(find.text('Keluar'));

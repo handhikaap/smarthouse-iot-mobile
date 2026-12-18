@@ -84,183 +84,200 @@ class HistoryLineChart extends StatelessWidget {
       fontFeatures: tabularFigures,
     );
 
-    return SizedBox(
-      height: 240,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 8, top: 12),
-        child: LineChart(
-          // Kartu ini dibuat ulang per periode/parameter (lihat layar detail),
-          // jadi animasi bawaan hanya menggambar masuk, bukan memelintir data.
-          duration: context.motion.value,
-          curve: HouseMotion.enter,
-          LineChartData(
-            minX: minX,
-            maxX: maxX,
-            minY: minY,
-            maxY: maxY,
-            gridData: FlGridData(
-              show: true,
-              drawVerticalLine: false,
-              getDrawingHorizontalLine: (_) =>
-                  FlLine(color: c.hairline, strokeWidth: 1),
-            ),
-            borderData: FlBorderData(show: false),
-            // Garis rata-rata periode (dari data mentah bila ada) sebagai acuan
-            // membaca naik-turun; putus-putus agar tidak dikira data.
-            extraLinesData: ExtraLinesData(
-              horizontalLines: [
-                if (series.average >= minY && series.average <= maxY)
-                  HorizontalLine(
-                    y: series.average,
-                    color: c.textMuted.withValues(alpha: 0.6),
-                    strokeWidth: 1,
-                    dashArray: const [4, 4],
-                    label: HorizontalLineLabel(
-                      show: true,
-                      alignment: Alignment.topRight,
-                      padding: const EdgeInsets.only(right: 4, bottom: 2),
-                      style: axisStyle,
-                      labelResolver: (_) => 'rata-rata',
+    // Kanvas grafik tidak terbaca TalkBack/VoiceOver: ringkas isinya.
+    String fmt(double v) => v.toStringAsFixed(1);
+    final unit = series.unit.isEmpty ? '' : ' ${series.unit}';
+    final last = points.last;
+    final summary =
+        'Grafik ${series.parameterName}, ${points.length} titik, '
+        'terendah ${fmt(series.min)}$unit, tertinggi ${fmt(series.max)}$unit, '
+        'terakhir ${last.value}$unit pukul ${_formatFullTime(last.timestamp)}';
+
+    return Semantics(
+      label: summary,
+      container: true,
+      child: ExcludeSemantics(
+        child: SizedBox(
+          height: 240,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8, top: 12),
+            child: LineChart(
+              // Kartu ini dibuat ulang per periode/parameter (lihat layar detail),
+              // jadi animasi bawaan hanya menggambar masuk, bukan memelintir data.
+              duration: context.motion.value,
+              curve: HouseMotion.enter,
+              LineChartData(
+                minX: minX,
+                maxX: maxX,
+                minY: minY,
+                maxY: maxY,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (_) =>
+                      FlLine(color: c.hairline, strokeWidth: 1),
+                ),
+                borderData: FlBorderData(show: false),
+                // Garis rata-rata periode (dari data mentah bila ada) sebagai acuan
+                // membaca naik-turun; putus-putus agar tidak dikira data.
+                extraLinesData: ExtraLinesData(
+                  horizontalLines: [
+                    if (series.average >= minY && series.average <= maxY)
+                      HorizontalLine(
+                        y: series.average,
+                        color: c.textMuted.withValues(alpha: 0.6),
+                        strokeWidth: 1,
+                        dashArray: const [4, 4],
+                        label: HorizontalLineLabel(
+                          show: true,
+                          alignment: Alignment.topRight,
+                          padding: const EdgeInsets.only(right: 4, bottom: 2),
+                          style: axisStyle,
+                          labelResolver: (_) => 'rata-rata',
+                        ),
+                      ),
+                  ],
+                ),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 40,
+                      getTitlesWidget: (value, meta) {
+                        if (value == meta.min || value == meta.max) {
+                          return const SizedBox.shrink();
+                        }
+                        return Text(
+                          value.toStringAsFixed(axisDecimals),
+                          style: axisStyle,
+                        );
+                      },
                     ),
                   ),
-              ],
-            ),
-            titlesData: FlTitlesData(
-              topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              leftTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 40,
-                  getTitlesWidget: (value, meta) {
-                    if (value == meta.min || value == meta.max) {
-                      return const SizedBox.shrink();
-                    }
-                    return Text(
-                      value.toStringAsFixed(axisDecimals),
-                      style: axisStyle,
-                    );
-                  },
-                ),
-              ),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: 32,
-                  interval: step.toDouble(),
-                  getTitlesWidget: (value, meta) {
-                    final isEdge = value == meta.min || value == meta.max;
-                    // Label ujung (jam tidak bulat) hanya dipakai bila tidak
-                    // ada label bulat di dalam rentang; satu titik: satu label.
-                    if (isEdge &&
-                        (hasInnerTick ||
-                            (value == meta.max && spanMinutes == 0))) {
-                      return const SizedBox.shrink();
-                    }
-                    final time = base.add(Duration(minutes: value.round()));
-                    return SideTitleWidget(
-                      meta: meta,
-                      space: 10,
-                      // Label ujung digeser ke dalam agar tidak keluar kartu.
-                      fitInside: SideTitleFitInsideData.fromTitleMeta(
-                        meta,
-                        distanceFromEdge: 0,
-                      ),
-                      child: Text(
-                        _formatAxisTime(time, step: step),
-                        style: axisStyle,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            lineTouchData: LineTouchData(
-              getTouchedSpotIndicator: (bar, indexes) => indexes
-                  .map(
-                    (_) => TouchedSpotIndicatorData(
-                      FlLine(color: c.textMuted, strokeWidth: 1),
-                      FlDotData(
-                        getDotPainter: (spot, percent, bar, index) =>
-                            FlDotCirclePainter(
-                              radius: 4,
-                              color: color,
-                              strokeWidth: 2,
-                              strokeColor: c.surface,
-                            ),
-                      ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 32,
+                      interval: step.toDouble(),
+                      getTitlesWidget: (value, meta) {
+                        final isEdge = value == meta.min || value == meta.max;
+                        // Label ujung (jam tidak bulat) hanya dipakai bila tidak
+                        // ada label bulat di dalam rentang; satu titik: satu label.
+                        if (isEdge &&
+                            (hasInnerTick ||
+                                (value == meta.max && spanMinutes == 0))) {
+                          return const SizedBox.shrink();
+                        }
+                        final time = base.add(Duration(minutes: value.round()));
+                        return SideTitleWidget(
+                          meta: meta,
+                          space: 10,
+                          // Label ujung digeser ke dalam agar tidak keluar kartu.
+                          fitInside: SideTitleFitInsideData.fromTitleMeta(
+                            meta,
+                            distanceFromEdge: 0,
+                          ),
+                          child: Text(
+                            _formatAxisTime(time, step: step),
+                            style: axisStyle,
+                          ),
+                        );
+                      },
                     ),
-                  )
-                  .toList(),
-              touchTooltipData: LineTouchTooltipData(
-                getTooltipColor: (_) => c.textPrimary,
-                tooltipBorderRadius: BorderRadius.circular(8),
-                tooltipMargin: 10,
-                // Jangan pernah keluar dari kotak grafik (atas, kiri, kanan).
-                fitInsideVertically: true,
-                fitInsideHorizontally: true,
-                getTooltipItems: (touchedSpots) {
-                  return touchedSpots.map((spot) {
-                    final pt = byX[spot.x]!;
-                    return LineTooltipItem(
-                      '${pt.value} ${series.unit}\n',
-                      TextStyle(
-                        color: c.canvas,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 13,
-                        fontFeatures: tabularFigures,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: _formatFullTime(pt.timestamp),
-                          style: TextStyle(
-                            color: c.canvas.withValues(alpha: 0.72),
-                            fontWeight: FontWeight.w400,
-                            fontSize: 12,
+                  ),
+                ),
+                lineTouchData: LineTouchData(
+                  getTouchedSpotIndicator: (bar, indexes) => indexes
+                      .map(
+                        (_) => TouchedSpotIndicatorData(
+                          FlLine(color: c.textMuted, strokeWidth: 1),
+                          FlDotData(
+                            getDotPainter: (spot, percent, bar, index) =>
+                                FlDotCirclePainter(
+                                  radius: 4,
+                                  color: color,
+                                  strokeWidth: 2,
+                                  strokeColor: c.surface,
+                                ),
                           ),
                         ),
-                      ],
-                    );
-                  }).toList();
-                },
+                      )
+                      .toList(),
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => c.textPrimary,
+                    tooltipBorderRadius: BorderRadius.circular(8),
+                    tooltipMargin: 10,
+                    // Jangan pernah keluar dari kotak grafik (atas, kiri, kanan).
+                    fitInsideVertically: true,
+                    fitInsideHorizontally: true,
+                    getTooltipItems: (touchedSpots) {
+                      return touchedSpots.map((spot) {
+                        final pt = byX[spot.x]!;
+                        return LineTooltipItem(
+                          '${pt.value} ${series.unit}\n',
+                          TextStyle(
+                            color: c.canvas,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 13,
+                            fontFeatures: tabularFigures,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: _formatFullTime(pt.timestamp),
+                              style: TextStyle(
+                                color: c.canvas.withValues(alpha: 0.72),
+                                fontWeight: FontWeight.w400,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        );
+                      }).toList();
+                    },
+                  ),
+                ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: spots,
+                    // Garis lurus: lengkungan mengarang nilai di antara titik.
+                    isCurved: false,
+                    color: color,
+                    barWidth: 2,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(
+                      show: true,
+                      // Titik terakhir, plus titik yang terisolasi jeda di kedua
+                      // sisinya (tanpa titik, nilainya tidak tergambar sama sekali).
+                      checkToShowDot: (spot, bar) {
+                        final i = bar.spots.indexOf(spot);
+                        bool gap(int j) =>
+                            j < 0 ||
+                            j >= bar.spots.length ||
+                            bar.spots[j].isNull();
+                        return spot.x == lastX || (gap(i - 1) && gap(i + 1));
+                      },
+                      getDotPainter: (spot, percent, bar, index) =>
+                          FlDotCirclePainter(
+                            radius: 4,
+                            color: color,
+                            strokeWidth: 3,
+                            strokeColor: color.withValues(alpha: 0.2),
+                          ),
+                    ),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: color.withValues(alpha: 0.06),
+                    ),
+                  ),
+                ],
               ),
             ),
-            lineBarsData: [
-              LineChartBarData(
-                spots: spots,
-                // Garis lurus: lengkungan mengarang nilai di antara titik.
-                isCurved: false,
-                color: color,
-                barWidth: 2,
-                isStrokeCapRound: true,
-                dotData: FlDotData(
-                  show: true,
-                  // Titik terakhir, plus titik yang terisolasi jeda di kedua
-                  // sisinya (tanpa titik, nilainya tidak tergambar sama sekali).
-                  checkToShowDot: (spot, bar) {
-                    final i = bar.spots.indexOf(spot);
-                    bool gap(int j) =>
-                        j < 0 || j >= bar.spots.length || bar.spots[j].isNull();
-                    return spot.x == lastX || (gap(i - 1) && gap(i + 1));
-                  },
-                  getDotPainter: (spot, percent, bar, index) =>
-                      FlDotCirclePainter(
-                        radius: 4,
-                        color: color,
-                        strokeWidth: 3,
-                        strokeColor: color.withValues(alpha: 0.2),
-                      ),
-                ),
-                belowBarData: BarAreaData(
-                  show: true,
-                  color: color.withValues(alpha: 0.06),
-                ),
-              ),
-            ],
           ),
         ),
       ),
