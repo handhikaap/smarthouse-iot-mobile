@@ -21,7 +21,7 @@ Acuan untuk tim hardware (firmware ESP32) dan backend. Semua payload berupa **JS
 
 ## 1. Telemetri (tiap 2–10 detik)
 
-Kirim hanya kunci milik subsistem Anda. Kunci yang tidak dikirim tetap memakai nilai terakhir.
+Kirim hanya kunci milik subsistem Anda. Kunci yang tidak dikirim tetap memakai nilai terakhir **paling lama 60 detik** (`OFFLINE_AFTER_SECONDS`). Setelah itu dianggap sensor mati dan tampil `-`, jadi kirim setiap kunci minimal sekali per menit. Parkiran: kirim `slots_total` agar kartu menampilkan `terisi/kapasitas`; tanpa itu hanya jumlah terisi yang tampil.
 
 | Subsistem | Contoh payload |
 |---|---|
@@ -30,12 +30,12 @@ Kirim hanya kunci milik subsistem Anda. Kunci yang tidak dikirim tetap memakai n
 | `safety` (Rici) | `{"gas_ppm": 175, "flame": false}` |
 | `energy` (Satria) | `{"battery_pct": 85, "solar_voltage": 12.6, "charging": true}` |
 
-Bridge memvalidasi tiap kunci. Nilai dengan tipe salah atau di luar rentang diabaikan dan dicatat di log bridge: `slots_used` 0–100 bulat dan ≤ `slots_total`, `temperature` -20–80, `humidity` 0–100, `gas_ppm` 0–50000, `battery_pct` 0–100, `solar_voltage` 0–60, `flame`/`charging` boolean. Kunci lain diabaikan.
+Bridge memvalidasi tiap kunci. Nilai dengan tipe salah atau di luar rentang dicatat di log bridge dan nilai lama kunci itu dihapus (tampil `-`), bukan dibiarkan seolah masih terkini: `slots_used` 0–100 bulat dan ≤ `slots_total` (juga bila kapasitas dikirim di payload sebelumnya), `temperature` -20–80, `humidity` 0–100, `gas_ppm` 0–50000, `battery_pct` 0–100, `solar_voltage` 0–60, `flame`/`charging` boolean. Kunci lain diabaikan.
 
-Riwayat grafik disimpan sekali per menit per subsistem (`HISTORY_INTERVAL_SECONDS`): pembacaan terakhir, ditambah nilai minimum dan maksimum menit itu, supaya lonjakan singkat tetap terekam. Simulator menambahkan `"simulated": true`, sehingga riwayatnya tersimpan dengan `source = 'simulator'`.
+Riwayat grafik disimpan sekali per menit per subsistem (`HISTORY_INTERVAL_SECONDS`): pembacaan terakhir, ditambah nilai minimum dan maksimum menit itu, supaya lonjakan singkat tetap terekam. Waktu barisnya = telemetri terakhir di menit itu, dan jendela ditulis tepat waktu walau ESP32 putus di tengahnya. Simulator menambahkan `"simulated": true`, sehingga riwayatnya tersimpan dengan `source = 'simulator'`.
 
 Ambang peringatan (dibuat otomatis oleh database):
-- `gas_ppm > 230` → notifikasi kritis, kartu Keamanan merah
+- `gas_ppm > 230` → notifikasi kritis dan kartu Keamanan merah; baru normal lagi saat `< 220`. Ambang disimpan di fungsi database `gas_alert_ppm()`.
 - `flame: true` → notifikasi kritis
 - `battery_pct < 68` → notifikasi peringatan dan kartu Energi merah; kartu baru normal lagi saat `≥ 70`
 

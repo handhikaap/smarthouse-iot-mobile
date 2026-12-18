@@ -48,16 +48,28 @@ class HistoryLineChart extends StatelessWidget {
     final spanMinutes = end.difference(start).inMinutes;
 
     // Jeda > 2 bucket (sensor/bridge mati) diputus, bukan ditarik garis.
+    // Pita min–maks per bucket (dari Supabase): puncak singkat, mis. gas
+    // bocor, tetap terlihat walau garis utamanya rata-rata.
+    final hasBand = points.any((p) => p.min != null && p.max != null);
     final byX = <double, HistoryPoint>{};
     final spots = <FlSpot>[];
+    final minSpots = <FlSpot>[];
+    final maxSpots = <FlSpot>[];
     for (var i = 0; i < points.length; i++) {
       final p = points[i];
+      final x = xOf(p.timestamp);
       final gapMinutes = i == 0
           ? 0
           : p.timestamp.difference(points[i - 1].timestamp).inMinutes;
-      if (gapMinutes > period.bucketMinutes * 2) spots.add(FlSpot.nullSpot);
-      byX[xOf(p.timestamp)] = p;
-      spots.add(FlSpot(xOf(p.timestamp), p.value));
+      if (gapMinutes > period.bucketMinutes * 2) {
+        spots.add(FlSpot.nullSpot);
+        minSpots.add(FlSpot.nullSpot);
+        maxSpots.add(FlSpot.nullSpot);
+      }
+      byX[x] = p;
+      spots.add(FlSpot(x, p.value));
+      minSpots.add(FlSpot(x, p.min ?? p.value));
+      maxSpots.add(FlSpot(x, p.max ?? p.value));
     }
     final minX = xOf(start);
     final lastX = xOf(points.last.timestamp);
@@ -73,10 +85,13 @@ class HistoryLineChart extends StatelessWidget {
 
     // Ruang kosong di atas nilai tertinggi agar tooltip (2 baris) muat di atas
     // titik puncak dan tidak terpotong tepi grafik.
-    // Ambang bahaya gas, sama dengan trigger alert di database (> 230 ppm).
-    // Ikut dihitung ke rentang Y agar garisnya selalu tampak sebagai konteks.
-    final threshold = series.parameterName == 'Kadar Gas' ? 230.0 : null;
-    final values = [...points.map((p) => p.value), ?threshold];
+    // Ambang bahaya dari server (gas_alert_ppm). Ikut dihitung ke rentang Y
+    // agar garisnya selalu tampak sebagai konteks.
+    final threshold = series.alertThreshold;
+    final values = [
+      for (final p in points) ...[p.value, ?p.min, ?p.max],
+      ?threshold,
+    ];
     final dataMin = values.reduce((a, b) => a < b ? a : b);
     final dataMax = values.reduce((a, b) => a > b ? a : b);
     final range = dataMax - dataMin;
@@ -86,7 +101,25 @@ class HistoryLineChart extends StatelessWidget {
     final minY = dataMin - span * 0.1;
     final maxY = dataMax + span * 0.45;
 
-    final axisDecimals = (maxY - minY) < 10 ? 1 : 0;
+    // Besaran cacahan (jumlah mobil): rentang tiap bucket bulat. Sumbu Y hanya
+    // berlabel bilangan bulat agar tidak terbaca "0.5 mobil".
+    bool isWhole(double v) => v == v.roundToDouble();
+    final integerValued = points.every(
+      (p) => isWhole(p.min ?? p.value) && isWhole(p.max ?? p.value),
+    );
+    final axisDecimals = !integerValued && (maxY - minY) < 10 ? 1 : 0;
+    final axisInterval = integerValued && (maxY - minY) <= 10 ? 1.0 : null;
+
+    // Batas bucket sama dengan get_history (lebar bucketMinutes, mulai tengah
+    // malam lokal): bucket yang terpotong awal periode atau masih berjalan
+    // berisi lebih sedikit data, ditandai di tooltip.
+    final bucket = Duration(minutes: period.bucketMinutes);
+    final origin = DateTime.utc(2000).subtract(end.timeZoneOffset);
+    bool isPartial(HistoryPoint p) {
+      final k = p.timestamp.difference(origin).inMinutes ~/ period.bucketMinutes;
+      final binStart = origin.add(bucket * k);
+      return binStart.isBefore(start) || binStart.add(bucket).isAfter(end);
+    }
     final axisStyle = TextStyle(
       fontSize: 12,
       color: c.textMuted,
@@ -94,13 +127,13 @@ class HistoryLineChart extends StatelessWidget {
     );
 
     // Kanvas grafik tidak terbaca TalkBack/VoiceOver: ringkas isinya.
-    String fmt(double v) => v.toStringAsFixed(1);
+    const fmt = formatReading;
     final unit = series.unit.isEmpty ? '' : ' ${series.unit}';
     final last = points.last;
     final summary =
         'Grafik ${series.parameterName}, ${points.length} titik, '
         'terendah ${fmt(series.min)}$unit, tertinggi ${fmt(series.max)}$unit, '
-        'terakhir ${last.value}$unit pukul ${_formatFullTime(last.timestamp)}';
+        'terakhir ${fmt(last.value)}$unit pukul ${_formatFullTime(last.timestamp)}';
 
     return Semantics(
       label: summary,
@@ -176,6 +209,7 @@ class HistoryLineChart extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 40,
+                      interval: axisInterval,
                       getTitlesWidget: (value, meta) {
                         if (value == meta.min || value == meta.max) {
                           return const SizedBox.shrink();
@@ -244,8 +278,20 @@ class HistoryLineChart extends StatelessWidget {
                     getTooltipItems: (touchedSpots) {
                       return touchedSpots.map((spot) {
                         final pt = byX[spot.x]!;
+                        final range =
+                            pt.min != null &&
+                                pt.max != null &&
+                                pt.min != pt.max
+                            ? 'rentang ${fmt(pt.min!)}–${fmt(pt.max!)}\n'
+                            : '';
+                        final partial = hasBand && isPartial(pt)
+                            ? 'bucket belum penuh\n'
+                            : '';
+                        // Titik server = rata-rata bucket; sebut jelas agar
+                        // "0.8 mobil" terbaca sebagai rata-rata, bukan jumlah.
                         return LineTooltipItem(
-                          '${pt.value} ${series.unit}\n',
+                          '${hasBand ? 'rata-rata ' : ''}'
+                          '${fmt(pt.value)} ${series.unit}\n',
                           TextStyle(
                             color: c.canvas,
                             fontWeight: FontWeight.w500,
@@ -254,7 +300,8 @@ class HistoryLineChart extends StatelessWidget {
                           ),
                           children: [
                             TextSpan(
-                              text: _formatFullTime(pt.timestamp),
+                              text:
+                                  '$range$partial${_formatFullTime(pt.timestamp)}',
                               style: TextStyle(
                                 color: c.canvas.withValues(alpha: 0.72),
                                 fontWeight: FontWeight.w400,
@@ -296,10 +343,24 @@ class HistoryLineChart extends StatelessWidget {
                           ),
                     ),
                     belowBarData: BarAreaData(
-                      show: true,
+                      show: !hasBand,
                       color: color.withValues(alpha: 0.06),
                     ),
                   ),
+                  // Batas bawah/atas pita: tidak digambar dan tidak bisa
+                  // disentuh, hanya dipakai betweenBarsData.
+                  if (hasBand) ...[
+                    LineChartBarData(show: false, spots: minSpots),
+                    LineChartBarData(show: false, spots: maxSpots),
+                  ],
+                ],
+                betweenBarsData: [
+                  if (hasBand)
+                    BetweenBarsData(
+                      fromIndex: 1,
+                      toIndex: 2,
+                      color: color.withValues(alpha: 0.14),
+                    ),
                 ],
               ),
             ),

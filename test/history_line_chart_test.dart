@@ -79,6 +79,7 @@ void main() {
                 parameterName: 'Kadar Gas',
                 unit: 'ppm',
                 points: points,
+                alertThreshold: 230,
               ),
               period: HistoryPeriod.day7,
               color: Colors.green,
@@ -103,6 +104,106 @@ void main() {
     expect(labels, isNotEmpty);
     for (final l in labels) {
       expect(l, matches(RegExp(r'^\d\d/12$')));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pita min–maks memperlihatkan puncak yang teredam rata-rata', (
+    tester,
+  ) async {
+    final banded = [
+      for (var i = 0; i < 3; i++)
+        HistoryPoint(
+          timestamp: now.subtract(Duration(minutes: 24 * (2 - i))),
+          value: 190,
+          min: 175,
+          max: i == 1 ? 255 : 200,
+        ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: HistoryLineChart(
+              series: SensorSeries(
+                parameterName: 'Gas',
+                unit: 'ppm',
+                points: banded,
+              ),
+              period: HistoryPeriod.day1,
+              color: Colors.green,
+              now: now,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(data.lineBarsData, hasLength(3));
+    expect(data.lineBarsData[2].spots.map((s) => s.y), contains(255));
+    expect(data.betweenBarsData, hasLength(1));
+    expect(data.maxY, greaterThan(255));
+    // Tanpa alertThreshold dari server, tidak ada garis batas bahaya.
+    expect(data.extraLinesData.horizontalLines, hasLength(1));
+
+    // Titik terakhir = bucket yang masih berjalan; nilainya rata-rata.
+    final bar = data.lineBarsData.first;
+    final items = data.lineTouchData.touchTooltipData.getTooltipItems([
+      LineBarSpot(bar, 0, bar.spots.last),
+      LineBarSpot(bar, 0, bar.spots[1]),
+    ]);
+    final last = items[0]!;
+    expect(last.text, startsWith('rata-rata 190 ppm'));
+    expect(last.children!.single.text, contains('rentang 175–200'));
+    expect(last.children!.single.text, contains('bucket belum penuh'));
+    expect(items[1]!.children!.single.text, contains('rentang 175–255'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('jumlah mobil: sumbu Y hanya bilangan bulat', (tester) async {
+    final slots = [
+      for (var i = 0; i < 3; i++)
+        HistoryPoint(
+          timestamp: now.subtract(Duration(minutes: 24 * (2 - i))),
+          value: 0.8,
+          min: 0,
+          max: 2,
+        ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: HistoryLineChart(
+              series: SensorSeries(
+                parameterName: 'Slot Terisi',
+                unit: 'mobil',
+                points: slots,
+              ),
+              period: HistoryPeriod.day1,
+              color: Colors.green,
+              now: now,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(data.titlesData.leftTitles.sideTitles.interval, 1);
+    final labels = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .where((s) => RegExp(r'^-?\d+(\.\d+)?$').hasMatch(s))
+        .toList();
+    expect(labels, isNotEmpty);
+    for (final l in labels) {
+      expect(l, matches(RegExp(r'^-?\d+$')));
     }
     expect(tester.takeException(), isNull);
   });

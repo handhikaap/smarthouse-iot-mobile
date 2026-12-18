@@ -14,7 +14,7 @@ class StatsSummaryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.house;
     final latest = series.latestTimestamp;
-    String fmt(double v) => v.toStringAsFixed(1);
+    const fmt = formatReading;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

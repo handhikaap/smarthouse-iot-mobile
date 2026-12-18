@@ -159,17 +159,20 @@ class SupabaseSmartHouseService implements SmartHouseService {
     HistoryPeriod period,
   ) async {
     final subsystem = _subsystemToDb(type);
-    final params = {'p_subsystem': subsystem, 'p_days': period.days};
+    final params = <String, Object>{
+      'p_subsystem': subsystem,
+      'p_days': period.days,
+    };
     final since = DateTime.now().toUtc().subtract(Duration(days: period.days));
 
     // Grafik memakai rata-rata per bucket; statistik dan pengukuran terakhir
     // memakai data mentah pada rentang yang sama agar angkanya sesuai sensor.
     final (
-      rows as List<dynamic>,
+      rows,
       statRows as List<dynamic>,
       recentRows,
     ) = await (
-      _client.rpc('get_history', params: params),
+      _getHistory(params),
       _client.rpc('get_history_stats', params: params),
       // shortcut: 20 baris cukup untuk 5 per parameter selama tiap subsistem
       // punya ≤4 parameter yang dicatat bersamaan; naikkan bila lebih.
@@ -182,6 +185,16 @@ class SupabaseSmartHouseService implements SmartHouseService {
           .limit(20),
     ).wait;
 
+    final simulated = <String, int>{
+      for (final r in statRows.cast<Map<String, dynamic>>())
+        r['parameter_name'] as String:
+            (r['simulated_count'] as num?)?.toInt() ?? 0,
+    };
+    final thresholds = <String, double>{
+      for (final r in statRows.cast<Map<String, dynamic>>())
+        if (r['alert_above'] case final num t)
+          r['parameter_name'] as String: t.toDouble(),
+    };
     final stats = <String, SeriesStats>{
       for (final r in statRows.cast<Map<String, dynamic>>())
         r['parameter_name'] as String: (
@@ -216,6 +229,8 @@ class SupabaseSmartHouseService implements SmartHouseService {
         HistoryPoint(
           timestamp: DateTime.parse(row['bucket'] as String).toLocal(),
           value: (row['value'] as num).toDouble(),
+          min: (row['min_value'] as num?)?.toDouble(),
+          max: (row['max_value'] as num?)?.toDouble(),
         ),
       );
     }
@@ -228,8 +243,29 @@ class SupabaseSmartHouseService implements SmartHouseService {
           points: entry.value.points,
           stats: stats[entry.key],
           recent: recent[entry.key] ?? const [],
+          alertThreshold: thresholds[entry.key],
+          simulatedCount: simulated[entry.key] ?? 0,
         ),
     ];
+  }
+
+  /// Batas bucket mengikuti tengah malam waktu lokal HP, bukan UTC. Database
+  /// yang belum menjalankan migrasi 20261216 belum mengenal parameter zona
+  /// waktu (PostgREST PGRST202): panggil ulang tanpa parameter itu.
+  Future<List<dynamic>> _getHistory(Map<String, Object> params) async {
+    try {
+      return await _client.rpc(
+            'get_history',
+            params: {
+              ...params,
+              'p_utc_offset_minutes': DateTime.now().timeZoneOffset.inMinutes,
+            },
+          )
+          as List<dynamic>;
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      return await _client.rpc('get_history', params: params) as List<dynamic>;
+    }
   }
 
   // ---------------------------------------------------------------------------

@@ -90,6 +90,7 @@ Mengembalikan status terbaru 4 subsistem (`parking`, `laundry_light`, `safety`, 
       "has_alert": false,
       "metrics": [
         { "label": "Baterai", "value": "85", "unit": "%" },
+        { "label": "Tegangan panel", "value": "12.6", "unit": "V" },
         { "label": "Panel surya", "value": "Mengisi", "unit": "" }
       ]
     }

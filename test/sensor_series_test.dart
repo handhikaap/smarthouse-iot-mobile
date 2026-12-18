@@ -46,6 +46,12 @@ void main() {
     expect(s.recentPoints.map((p) => p.value), [191, 174]);
   });
 
+  test('formatReading tanpa ,0 untuk angka bulat', () {
+    expect(formatReading(68), '68');
+    expect(formatReading(28.4), '28.4');
+    expect(formatReading(12.25), '12.3');
+  });
+
   test('riwayat mock berjarak satu bucket agar grafik tidak terputus', () async {
     final service = MockSmartHouseService();
     for (final period in HistoryPeriod.values) {
@@ -57,6 +63,10 @@ void main() {
             );
             // Sama dengan aturan putus garis di HistoryLineChart.
             expect(gap.inMinutes, lessThanOrEqualTo(period.bucketMinutes * 2));
+          }
+          expect(s.simulatedCount, s.points.length);
+          for (final p in s.points) {
+            expect(p.min! <= p.value && p.value <= p.max!, isTrue);
           }
           if (s.parameterName == 'Slot Terisi') {
             expect(s.points.every((p) => p.value == p.value.roundToDouble()), isTrue);

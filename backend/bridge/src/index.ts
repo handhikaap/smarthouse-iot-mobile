@@ -16,7 +16,14 @@ import {
   type SetMessage,
   type Subsystem,
 } from './topics.js';
-import { addToWindow, cleanTelemetry, windowRows, type HistoryWindow } from './telemetry.js';
+import {
+  addToWindow,
+  cleanTelemetry,
+  isWindowDue,
+  mergeReadings,
+  windowRows,
+  type HistoryWindow,
+} from './telemetry.js';
 
 const config = bridgeConfig();
 const topics = topicsFor(config.houseId);
@@ -61,6 +68,22 @@ function nowIso() {
 // ---------------------------------------------------------------------------
 
 const historyWindows = new Map<Subsystem, HistoryWindow>();
+/** Waktu terakhir tiap kunci telemetri diterima, per subsistem. */
+const readingSeenAt = new Map<Subsystem, Map<string, number>>();
+
+/** Menulis jendela riwayat bila sudah penuh (atau dipaksa saat bridge berhenti). */
+async function flushHistory(subsystem: Subsystem, force = false) {
+  const window = historyWindows.get(subsystem);
+  if (!window) return;
+  if (!force && !isWindowDue(window, Date.now(), config.historyIntervalSeconds * 1000)) return;
+  const rows = windowRows(subsystem, window, config.historyIntervalSeconds);
+  if (rows.length > 0) {
+    // Gagal: jendela dipertahankan dan dicoba lagi pada flush berikutnya.
+    const { error } = await supabase.from('sensor_readings').insert(rows);
+    if (error) throw error;
+  }
+  historyWindows.delete(subsystem);
+}
 
 async function handleTelemetry(subsystem: Subsystem, data: Record<string, unknown>) {
   const { values, rejected } = cleanTelemetry(subsystem, data);
@@ -76,28 +99,34 @@ async function handleTelemetry(subsystem: Subsystem, data: Record<string, unknow
     .single();
   if (readError) throw readError;
 
-  // Digabung sesuai kontrak (kunci yang tidak dikirim memakai nilai terakhir),
-  // tetapi hanya nilai tervalidasi: nilai salah tipe membuat trigger gagal cast.
-  const readings = { ...(row.readings as Record<string, unknown>), ...values };
+  const now = Date.now();
+  let seen = readingSeenAt.get(subsystem);
+  if (!seen) readingSeenAt.set(subsystem, (seen = new Map()));
+  const { readings, dropped } = mergeReadings(
+    row.readings as Record<string, unknown>,
+    values,
+    rejected,
+    seen,
+    now,
+    config.offlineAfterSeconds * 1000,
+  );
+  for (const key of dropped) {
+    log(`[telemetri] ${subsystem}: ${key}=${JSON.stringify(values[key])} melebihi kapasitas, diabaikan`);
+    delete values[key];
+  }
   const { error: updateError } = await supabase
     .from('subsystems')
     .update({ readings, is_online: true, last_seen_at: nowIso() })
     .eq('type', subsystem);
   if (updateError) throw updateError;
 
-  // Semua telemetri masuk jendela (min/maks), disimpan sekali per interval.
-  const now = Date.now();
+  // Jendela lama ditutup dulu agar telemetri ini tidak tercampur ke jendela
+  // dari sebelum ESP32 putus. Gagal tulis: telemetri tetap masuk jendela itu.
+  await flushHistory(subsystem).catch((err: unknown) =>
+    logError(`[riwayat] gagal menyimpan ${subsystem}:`, err instanceof Error ? err.message : err),
+  );
   const window = addToWindow(historyWindows.get(subsystem), subsystem, values, now, data.simulated === true);
   historyWindows.set(subsystem, window);
-  if (now - window.startedAt < config.historyIntervalSeconds * 1000) return;
-
-  const rows = windowRows(subsystem, window);
-  if (rows.length > 0) {
-    // Gagal: jendela dipertahankan dan dicoba lagi pada telemetri berikutnya.
-    const { error: historyError } = await supabase.from('sensor_readings').insert(rows);
-    if (historyError) throw historyError;
-  }
-  historyWindows.delete(subsystem);
 }
 
 async function handleStatus(subsystem: Subsystem, payload: Buffer) {
@@ -338,11 +367,25 @@ const channel = supabase
 
 const sweepTimer = setInterval(() => void sweepPendingCommands(), 5_000);
 const offlineTimer = setInterval(() => void markStaleSubsystemsOffline(), 15_000);
+// Jendela ditulis tepat waktu walau ESP32 berhenti mengirim di tengahnya.
+const historyTimer = setInterval(() => {
+  for (const subsystem of historyWindows.keys()) {
+    serialize(`s:${subsystem}`, () => flushHistory(subsystem)).catch((err: unknown) =>
+      logError(`[riwayat] gagal menyimpan ${subsystem}:`, err instanceof Error ? err.message : err),
+    );
+  }
+}, 5_000);
 
 async function shutdown(signal: string) {
   log(`[bridge] ${signal} diterima, berhenti...`);
   clearInterval(sweepTimer);
   clearInterval(offlineTimer);
+  clearInterval(historyTimer);
+  // shortcut: jendela yang berjalan hilang bila proses crash (maks. 1 interval);
+  // simpan ke disk bila riwayat per menit harus utuh.
+  await Promise.allSettled(
+    [...historyWindows.keys()].map((s) => serialize(`s:${s}`, () => flushHistory(s, true))),
+  );
   for (const timer of commandTimers.values()) clearTimeout(timer);
   await supabase.removeChannel(channel);
   mqttClient.end(false, {}, () => process.exit(0));

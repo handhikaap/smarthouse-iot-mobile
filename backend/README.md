@@ -29,8 +29,8 @@ ESP32 ──MQTT/TLS 8883──► Mosquitto (laptop) ◄──localhost:1883─
 
 ### 1. Supabase
 1. Buat project di [supabase.com](https://supabase.com) (gratis).
-2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*, lalu `supabase/migrations/20261213000000_house_members.sql` → *Run*, lalu `supabase/migrations/20261214000000_history_stats.sql` → *Run*, lalu `supabase/migrations/20261215000000_data_quality.sql` → *Run*.
-3. (Opsional) jalankan juga `supabase/seed_demo_history.sql`. Hapus lagi dengan `delete from public.sensor_readings where source = 'seed';`.
+2. **SQL Editor** → tempel isi `supabase/migrations/20261212000000_init.sql` → *Run*, lalu `supabase/migrations/20261213000000_house_members.sql` → *Run*, lalu `supabase/migrations/20261214000000_history_stats.sql` → *Run*, lalu `supabase/migrations/20261215000000_data_quality.sql` → *Run*, lalu `supabase/migrations/20261216000000_alerts_and_chart.sql` → *Run*, lalu `supabase/migrations/20261217000000_audit_followups.sql` → *Run*. Jalankan migrasi **sebelum** memasang APK versi baru.
+3. (Opsional) jalankan juga `supabase/seed_demo_history.sql`. Aman dijalankan ulang, dan hanya mengisi waktu sebelum data sensor pertama. Hapus lagi dengan `delete from public.sensor_readings where source = 'seed';`.
 4. **Authentication → Sign In / Providers → "Allow new users to sign up" = OFF** (wajib). Publishable key ikut terbawa di APK/web, jadi tanpa ini siapa pun bisa mendaftar sendiri.
 5. **Authentication → Users → Add user** → buat akun untuk tiap anggota (centang *Auto Confirm User*).
    Nama yang tampil di aplikasi: isi *User Metadata* `{"name": "Handhika Adhitya"}` saat membuat user, atau ubah kolom `name` di tabel `profiles`.

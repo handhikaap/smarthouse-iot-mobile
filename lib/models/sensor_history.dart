@@ -21,8 +21,21 @@ class HistoryPoint {
   final DateTime timestamp;
   final double value;
 
-  const HistoryPoint({required this.timestamp, required this.value});
+  /// Rentang nilai di bucket ini (titik grafik Supabase); null bila tidak ada.
+  final double? min;
+  final double? max;
+
+  const HistoryPoint({
+    required this.timestamp,
+    required this.value,
+    this.min,
+    this.max,
+  });
 }
+
+/// Angka bulat tanpa ",0" (68 %, bukan 68.0 %), selain itu satu desimal.
+String formatReading(double v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
 /// Statistik periode yang dihitung dari data mentah (bukan dari titik grafik).
 typedef SeriesStats = ({
@@ -48,12 +61,20 @@ class SensorSeries {
   /// Pengukuran mentah terbaru (terbaru dulu). Kosong: diambil dari [points].
   final List<HistoryPoint> recent;
 
+  /// Ambang bahaya dari server (mis. gas 230 ppm); null bila tidak ada.
+  final double? alertThreshold;
+
+  /// Jumlah data periode ini yang berasal dari simulator/seed demo, bukan sensor.
+  final int simulatedCount;
+
   const SensorSeries({
     required this.parameterName,
     required this.unit,
     required this.points,
     this.stats,
     this.recent = const [],
+    this.alertThreshold,
+    this.simulatedCount = 0,
   });
 
   int get count => stats?.count ?? points.length;

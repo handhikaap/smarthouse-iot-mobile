@@ -73,9 +73,53 @@ export function cleanTelemetry(subsystem: Subsystem, data: Record<string, unknow
   return { values, rejected };
 }
 
+/**
+ * Menggabungkan telemetri ke `readings` sesuai kontrak (kunci yang tidak
+ * dikirim memakai nilai terakhir), dengan tiga batas:
+ *  - kunci yang dikirim dengan nilai salah dihapus (tampil '-'), bukan
+ *    menyisakan nilai lama seolah-olah terkini;
+ *  - kunci yang tidak diperbarui lebih dari `maxAgeMs` dihapus (sensor mati);
+ *  - slots_used > slots_total dibuang walau keduanya dari payload berbeda.
+ * `seen` = waktu terakhir tiap kunci diterima; diperbarui di tempat.
+ */
+export function mergeReadings(
+  previous: Record<string, unknown>,
+  values: TelemetryValues,
+  rejected: string[],
+  seen: Map<string, number>,
+  now: number,
+  maxAgeMs: number,
+) {
+  for (const key of Object.keys(values)) seen.set(key, now);
+  const readings: Record<string, unknown> = { ...previous, ...values };
+  const dropped: string[] = [];
+  const drop = (key: string) => {
+    delete readings[key];
+    seen.delete(key);
+  };
+  for (const key of rejected) drop(key);
+  for (const key of Object.keys(readings)) {
+    const at = seen.get(key);
+    // Kunci dari sebelum bridge berjalan: diberi satu masa tenggang.
+    if (at === undefined) seen.set(key, now);
+    else if (now - at > maxAgeMs) drop(key);
+  }
+  if (
+    typeof readings.slots_used === 'number' &&
+    typeof readings.slots_total === 'number' &&
+    readings.slots_used > readings.slots_total
+  ) {
+    drop('slots_used');
+    dropped.push('slots_used');
+  }
+  return { readings, dropped };
+}
+
 /** Telemetri yang terkumpul sejak penyimpanan riwayat terakhir satu subsistem. */
 export interface HistoryWindow {
   startedAt: number;
+  /** Waktu telemetri terakhir di jendela = waktu baris riwayat. */
+  lastAt: number;
   simulated: boolean;
   series: Map<string, { last: number; min: number; max: number }>;
 }
@@ -88,7 +132,8 @@ export function addToWindow(
   now: number,
   simulated: boolean,
 ): HistoryWindow {
-  const w = window ?? { startedAt: now, simulated, series: new Map() };
+  const w = window ?? { startedAt: now, lastAt: now, simulated, series: new Map() };
+  w.lastAt = now;
   w.simulated ||= simulated;
   for (const key of Object.keys(HISTORY_SERIES[subsystem])) {
     const v = values[key];
@@ -105,22 +150,31 @@ export function addToWindow(
   return w;
 }
 
+/** Jendela sudah selebar interval simpan dan siap ditulis ke riwayat. */
+export function isWindowDue(w: HistoryWindow, now: number, intervalMs: number) {
+  return now - w.startedAt >= intervalMs;
+}
+
 /**
  * Baris sensor_readings dari satu jendela: `value` = pembacaan terakhir (nilai
  * sensor sebenarnya, mis. jumlah mobil tetap bulat), min/max = ekstrem jendela
- * agar lonjakan singkat (gas bocor 30 detik) tetap terekam.
+ * agar lonjakan singkat (gas bocor 30 detik) tetap terekam. Waktunya = telemetri
+ * terakhir di jendela, bukan waktu tulis (ESP32 bisa putus di tengah jendela).
  */
-export function windowRows(subsystem: Subsystem, w: HistoryWindow) {
+export function windowRows(subsystem: Subsystem, w: HistoryWindow, windowSeconds: number) {
   return [...w.series].map(([key, s]) => {
     const [parameterName, unit] = HISTORY_SERIES[subsystem][key];
     return {
       subsystem,
+      parameter_key: key,
       parameter_name: parameterName,
       unit,
       value: s.last,
       min_value: s.min,
       max_value: s.max,
       source: w.simulated ? 'simulator' : 'sensor',
+      recorded_at: new Date(w.lastAt).toISOString(),
+      window_seconds: windowSeconds,
     };
   });
 }

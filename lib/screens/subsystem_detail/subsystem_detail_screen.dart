@@ -191,6 +191,17 @@ class _SubsystemDetailView extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         StatsSummaryGrid(series: series),
+        if (series.simulatedCount > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            series.simulatedCount >= series.count
+                ? 'Semua data periode ini adalah data demo/simulator, '
+                      'bukan sensor.'
+                : 'Termasuk ${series.simulatedCount} dari ${series.count} '
+                      'data demo/simulator, bukan sensor.',
+            style: TextStyle(fontSize: 12, color: c.textMuted),
+          ),
+        ],
         const SizedBox(height: 32),
         Text(
           '${recentPoints.length} pengukuran terakhir',
@@ -220,7 +231,7 @@ class _SubsystemDetailView extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        '${recentPoints[i].value} ${series.unit}'.trim(),
+                        '${formatReading(recentPoints[i].value)} ${series.unit}'.trim(),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
