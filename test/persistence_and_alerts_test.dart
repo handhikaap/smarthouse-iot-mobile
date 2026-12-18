@@ -20,6 +20,23 @@ class _FakeService extends MockSmartHouseService {
 
   @override
   Future<UserAccount?> restoreSession() async => savedSession;
+
+  /// true = server menolak / koneksi putus saat menandai dibaca.
+  bool failMarkRead = false;
+
+  @override
+  Future<void> markNotificationRead(String id) async {
+    if (failMarkRead) throw Exception('offline');
+    notifications = [
+      for (final n in notifications) n.id == id ? n.copyWith(isRead: true) : n,
+    ];
+  }
+
+  @override
+  Future<void> markAllNotificationsRead() async {
+    if (failMarkRead) throw Exception('offline');
+    notifications = [for (final n in notifications) n.copyWith(isRead: true)];
+  }
 }
 
 class _RecordingNotifier implements AlertNotifier {
@@ -111,6 +128,42 @@ void main() {
       service.notifications = [_notif('gas')];
       await provider.refresh();
       expect(notifier.shown, isEmpty);
+    });
+  });
+
+  group('NotificationProvider -> tandai dibaca', () {
+    late _FakeService service;
+    late NotificationProvider provider;
+
+    setUp(() async {
+      service = _FakeService()..notifications = [_notif('a'), _notif('b')];
+      provider = NotificationProvider(service);
+      await provider.refresh();
+    });
+    tearDown(() => provider.dispose());
+
+    test('langsung terbaca di layar, lalu tersimpan', () async {
+      final result = provider.markAsRead('a');
+      expect(provider.unreadCount, 1); // sebelum server menjawab
+      expect(await result, isTrue);
+      expect(provider.unreadCount, 1);
+
+      expect(await provider.markAllAsRead(), isTrue);
+      expect(provider.unreadCount, 0);
+    });
+
+    test('gagal: tanda dibaca dikembalikan dan melapor false', () async {
+      service.failMarkRead = true;
+
+      final one = provider.markAsRead('a');
+      expect(provider.unreadCount, 1);
+      expect(await one, isFalse);
+      expect(provider.unreadCount, 2);
+
+      final all = provider.markAllAsRead();
+      expect(provider.unreadCount, 0);
+      expect(await all, isFalse);
+      expect(provider.unreadCount, 2);
     });
   });
 

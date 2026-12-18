@@ -109,16 +109,39 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> markAsRead(String id) async {
-    await _service.markNotificationRead(id);
-    if (_disposed == true) return;
-    await refresh();
+  /// Ditandai di layar dulu (langsung terasa), lalu dikirim ke server.
+  /// Gagal: tanda dibaca dikembalikan dan hasilnya `false` agar UI memberi tahu.
+  Future<bool> markAsRead(String id) {
+    if (!_notifications.any((n) => n.id == id && !n.isRead)) {
+      return Future.value(true);
+    }
+    return _markRead({id}, () => _service.markNotificationRead(id));
   }
 
-  Future<void> markAllAsRead() async {
-    await _service.markAllNotificationsRead();
-    if (_disposed == true) return;
-    await refresh();
+  Future<bool> markAllAsRead() => _markRead({
+    for (final n in _notifications)
+      if (!n.isRead) n.id,
+  }, _service.markAllNotificationsRead);
+
+  Future<bool> _markRead(Set<String> ids, Future<void> Function() send) async {
+    _setRead(ids, true);
+    try {
+      await send();
+    } catch (_) {
+      if (_disposed == true) return false;
+      _setRead(ids, false);
+      return false;
+    }
+    if (_disposed != true) await refresh();
+    return true;
+  }
+
+  void _setRead(Set<String> ids, bool isRead) {
+    _notifications = [
+      for (final n in _notifications)
+        ids.contains(n.id) ? n.copyWith(isRead: isRead) : n,
+    ];
+    notifyListeners();
   }
 
   @override

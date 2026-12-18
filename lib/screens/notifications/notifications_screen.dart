@@ -19,18 +19,8 @@ class NotificationsScreen extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifikasi'),
-        actions: [
-          if (settings.alertsEnabled)
-            IconButton(
-              tooltip: 'Muat ulang',
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: vm.refresh,
-            ),
-          const SizedBox(width: 4),
-        ],
-      ),
+      // Tanpa tombol muat ulang: daftar diperbarui tiap 5 detik dan bisa ditarik.
+      appBar: AppBar(title: const Text('Notifikasi')),
       body: StateSwitcher(child: _buildBody(context, vm, settings)),
     );
   }
@@ -92,6 +82,20 @@ class NotificationsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
+          // Pembaruan terakhir gagal: daftar di bawah salinan lama, jangan
+          // terlihat seperti tidak ada peringatan baru.
+          RevealIf(
+            visible: settings.alertsEnabled && vm.error != null,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: StaleDataBanner(
+                message:
+                    'Daftar di bawah mungkin bukan yang terbaru. '
+                    'Mencoba lagi otomatis.',
+                onRetry: vm.refresh,
+              ),
+            ),
+          ),
           Card(
             child: SwitchListTile(
               secondary: Icon(
@@ -138,7 +142,11 @@ class NotificationsScreen extends StatelessWidget {
                 ),
                 if (vm.unreadCount > 0)
                   TextButton(
-                    onPressed: vm.markAllAsRead,
+                    onPressed: () async {
+                      if (!await vm.markAllAsRead() && context.mounted) {
+                        _showMarkFailed(ScaffoldMessenger.of(context));
+                      }
+                    },
                     child: const Text('Tandai dibaca'),
                   ),
               ],
@@ -155,8 +163,11 @@ class NotificationsScreen extends StatelessWidget {
               for (final item in items) ...[
                 NotificationTile(
                   notification: item,
-                  onTap: () {
-                    vm.markAsRead(item.id);
+                  onTap: () async {
+                    // Diambil sebelum pindah halaman: pesan gagal tetap tampil
+                    // di halaman detail.
+                    final messenger = ScaffoldMessenger.of(context);
+                    final marked = vm.markAsRead(item.id);
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -164,6 +175,7 @@ class NotificationsScreen extends StatelessWidget {
                             SubsystemDetailScreen(type: item.subsystemType),
                       ),
                     );
+                    if (!await marked) _showMarkFailed(messenger);
                   },
                 ),
                 const SizedBox(height: 8),
@@ -172,5 +184,15 @@ class NotificationsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _showMarkFailed(ScaffoldMessengerState messenger) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Gagal menandai dibaca. Periksa koneksi.'),
+        ),
+      );
   }
 }
