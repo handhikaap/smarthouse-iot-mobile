@@ -74,6 +74,12 @@ SubsystemStatus _status(String title, {bool online = true}) => SubsystemStatus(
 );
 
 void main() {
+  test('subsistem offline tidak menampilkan nilai lama', () {
+    expect(_status('A').metrics.single.value, '82');
+    final offline = _status('A', online: false).metrics.single;
+    expect((offline.label, offline.value, offline.unit), ('Baterai', '-', ''));
+  });
+
   group('CommandFailure.fromBridgeError', () {
     test('memetakan pesan bridge ke jenis kegagalan', () {
       expect(

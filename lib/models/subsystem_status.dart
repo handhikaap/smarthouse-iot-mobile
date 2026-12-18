@@ -18,13 +18,19 @@ class SubsystemStatus {
 
   /// true jika ada kondisi bahaya (gas bocor, api, baterai rendah, dll).
   final bool hasAlert;
-  final List<Metric> metrics;
+  final List<Metric> _metrics;
 
   const SubsystemStatus({
     required this.type,
     required this.title,
     required this.isOnline,
     required this.hasAlert,
-    required this.metrics,
+    required this._metrics,
   });
+
+  /// Saat offline, nilai tersimpan hanyalah pembacaan lama, bukan kondisi
+  /// sekarang: tampilkan '-' agar tidak terlihat seperti data langsung.
+  List<Metric> get metrics => isOnline
+      ? _metrics
+      : [for (final m in _metrics) Metric(label: m.label, value: '-')];
 }
