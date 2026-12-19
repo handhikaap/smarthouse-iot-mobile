@@ -21,6 +21,23 @@ test('cleanTelemetry menolak slot pecahan dan slot terisi melebihi kapasitas', (
   assert.deepEqual(rejected, ['slots_used']);
 });
 
+test('sensor hujan: hanya bilangan ADC 0-4095 dan wet boolean yang diterima', () => {
+  assert.deepEqual(cleanTelemetry('laundry_light', { rain_raw: 2600, wet: true }), {
+    values: { rain_raw: 2600, wet: true },
+    rejected: [],
+  });
+  const { values, rejected } = cleanTelemetry('laundry_light', { rain_raw: 4096, wet: 'true' });
+  assert.deepEqual(values, {});
+  assert.deepEqual(rejected, ['rain_raw', 'wet']);
+
+  // `wet` tidak punya grafik; hanya nilai mentahnya yang masuk riwayat.
+  const w = addToWindow(undefined, 'laundry_light', { rain_raw: 2600, wet: true }, 0, false);
+  assert.deepEqual(
+    windowRows('laundry_light', w, 60).map((r) => [r.parameter_key, r.parameter_name, r.unit, r.value]),
+    [['rain_raw', 'Nilai Sensor Hujan', '', 2600]],
+  );
+});
+
 test('jendela riwayat menyimpan nilai terakhir dan menangkap lonjakan singkat', () => {
   let w = addToWindow(undefined, 'safety', { gas_ppm: 180, flame: false }, 0, false);
   w = addToWindow(w, 'safety', { gas_ppm: 250 }, 5_000, false);

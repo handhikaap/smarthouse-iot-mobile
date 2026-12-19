@@ -70,6 +70,7 @@ backend/**/.env.*
 backend/mosquitto/passwd
 backend/mosquitto/certs/
 backend/mosquitto/credentials.local.txt
+backend/firmware/**/secrets.h
 !backend/**/.env.example
 backend/supabase/.temp/
 *.log

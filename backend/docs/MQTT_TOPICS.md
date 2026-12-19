@@ -1,6 +1,8 @@
 # Kontrak Topik MQTT — Smart House 1
 
-Acuan untuk tim hardware (firmware ESP32) dan backend. Semua payload berupa **JSON UTF-8**, kecuali topik `status` yang berupa teks biasa.
+Satu-satunya kontrak MQTT proyek ini, untuk semua tim hardware (firmware ESP32) dan backend. Kontrak `smarthouse/<subsistem>/cmd/...` di README repo `smarthouse-iot-bridge` **tidak dipakai lagi**; cara pindahnya ada di [bagian 5](#5-pindah-dari-kontrak-smarthouse-iot-bridge). Contoh firmware lengkap: [`firmware/jemuran_lampu`](../firmware/jemuran_lampu/jemuran_lampu.ino).
+
+Semua payload berupa **JSON UTF-8**, kecuali topik `status` yang berupa teks biasa.
 
 `{house}` = `HOUSE_ID` (default `house1`), harus sama di firmware dan di `.env` bridge.
 
@@ -26,11 +28,11 @@ Kirim hanya kunci milik subsistem Anda. Kunci yang tidak dikirim tetap memakai n
 | Subsistem | Contoh payload |
 |---|---|
 | `parking` (Imam & Wiky) | `{"slots_used": 1, "slots_total": 2}` |
-| `laundry_light` (Opik & Fikhar) | `{"temperature": 28.4, "humidity": 68}` |
+| `laundry_light` (Opik & Fikhar) | `{"rain_raw": 300, "wet": false}`, opsional `temperature` & `humidity` bila memasang DHT22 |
 | `safety` (Rici) | `{"gas_ppm": 175, "flame": false}` |
 | `energy` (Satria) | `{"battery_pct": 85, "solar_voltage": 12.6, "charging": true}` |
 
-Bridge memvalidasi tiap kunci. Nilai dengan tipe salah atau di luar rentang dicatat di log bridge dan nilai lama kunci itu dihapus (tampil `-`), bukan dibiarkan seolah masih terkini: `slots_used` 0–100 bulat dan ≤ `slots_total` (juga bila kapasitas dikirim di payload sebelumnya), `temperature` -20–80, `humidity` 0–100, `gas_ppm` 0–50000, `battery_pct` 0–100, `solar_voltage` 0–60, `flame`/`charging` boolean. Kunci lain diabaikan.
+Bridge memvalidasi tiap kunci. Nilai dengan tipe salah atau di luar rentang dicatat di log bridge dan nilai lama kunci itu dihapus (tampil `-`), bukan dibiarkan seolah masih terkini: `slots_used` 0–100 bulat dan ≤ `slots_total` (juga bila kapasitas dikirim di payload sebelumnya), `rain_raw` 0–4095 bulat (nilai ADC, tinggi = basah), `temperature` -20–80, `humidity` 0–100, `gas_ppm` 0–50000, `battery_pct` 0–100, `solar_voltage` 0–60, `flame`/`charging`/`wet` boolean. Kunci lain diabaikan.
 
 Riwayat grafik disimpan sekali per menit per subsistem (`HISTORY_INTERVAL_SECONDS`): pembacaan terakhir, ditambah nilai minimum dan maksimum menit itu, supaya lonjakan singkat tetap terekam. Waktu barisnya = telemetri terakhir di menit itu, dan jendela ditulis tepat waktu walau ESP32 putus di tengahnya. Simulator menambahkan `"simulated": true`, sehingga riwayatnya tersimpan dengan `source = 'simulator'`.
 
@@ -84,6 +86,24 @@ Saat aturan otomatis atau tombol fisik mengubah aktuator, publish ke `.../device
 ```
 
 `source`: `auto` (dicatat di Riwayat Controlling sebagai "Otomatisasi Sistem"), `manual` (tombol fisik), atau `boot` (saat ESP32 baru menyala). Kirim `boot` sekali setelah terhubung agar aplikasi tahu status awal.
+
+## 5. Pindah dari kontrak smarthouse-iot-bridge
+
+Untuk firmware yang terlanjur mengikuti README `smarthouse-iot-bridge`:
+
+| Lama | Sekarang |
+|---|---|
+| `smarthouse/<subsistem>/online` | `smarthouse/{house}/<subsistem>/status` (tetap `online`/`offline`, retain, Last Will) |
+| `smarthouse/<subsistem>/status`: sensor | `smarthouse/{house}/<subsistem>/telemetry`, tanpa retain |
+| `smarthouse/<subsistem>/status`: posisi aktuator & `auto` | `smarthouse/{house}/device/<device>/state` |
+| `smarthouse/<subsistem>/cmd/<nama>` berisi `ON`/`OFF`/`IN`/`OUT` | `smarthouse/{house}/device/<device>/set` berisi JSON, **wajib** dibalas ke `.../ack` |
+| `smarthouse/<subsistem>/event` | `.../state` dengan `"source": "auto"` |
+| `temp`, `hum`, `solar_v` | `temperature`, `humidity`, `solar_voltage` |
+| `gate`: `open`/`closed` | `active`: `true`/`false` pada `parking_gate` |
+| `clothesline`: `out`/`in` | `active`: `true`/`false` pada `clothesline` |
+| `lamp_tamu`, `lamp_dapur` | satu perangkat `house_lamp` (kedua lampu bersamaan) |
+| `alarm` | `active` pada `safety_alarm` |
+| Port 1883 tanpa login | Port 8883 TLS dengan login per subsistem |
 
 ## Menguji tanpa hardware
 

@@ -49,8 +49,8 @@ const DEVICES_OF: Record<Subsystem, DeviceId[]> = {
 
 const sensors = {
   slotsUsed: 1,
-  temperature: 28.0,
-  humidity: 65,
+  rainRaw: 300,
+  rainTicks: 0,
   gas: 175,
   gasLeakTicks: 0,
   flame: false,
@@ -96,12 +96,19 @@ function nextTelemetry(client: MqttClient, subsystem: Subsystem): Record<string,
       return { slots_used: sensors.slotsUsed, slots_total: 2 };
     }
     case 'laundry_light': {
-      sensors.temperature = walk(sensors.temperature, 0.3, 24, 34);
-      sensors.humidity = walk(sensors.humidity, 2, 40, 95);
-      setAuto(client, 'clothesline', sensors.humidity <= 75);
+      // Sesekali hujan yang bertahan beberapa pembacaan; batas basah sama dengan firmware.
+      if (sensors.rainTicks === 0 && Math.random() < 0.03) sensors.rainTicks = 12;
+      if (sensors.rainTicks > 0) {
+        sensors.rainTicks--;
+        sensors.rainRaw = 2400 + Math.random() * 600;
+      } else {
+        sensors.rainRaw = walk(Math.min(sensors.rainRaw, 500), 30, 150, 500);
+      }
+      const wet = sensors.rainRaw > 1800;
+      setAuto(client, 'clothesline', !wet);
       const hour = new Date().getHours();
       setAuto(client, 'house_lamp', hour >= 18 || hour < 6);
-      return { temperature: round(sensors.temperature), humidity: Math.round(sensors.humidity) };
+      return { rain_raw: Math.round(sensors.rainRaw), wet };
     }
     case 'safety': {
       // Sesekali ada kebocoran gas yang bertahan beberapa pembacaan.

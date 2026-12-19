@@ -26,6 +26,9 @@ select p.subsystem,
        round(case p.parameter_key
          -- Jumlah mobil selalu bulat 0–2, berganti paling cepat tiap 90 menit.
          when 'slots_used' then abs(hashtext((extract(epoch from t.ts)::bigint / 5400)::text)::bigint) % 3
+         -- Hujan ±40 menit tiap ±9 jam; selebihnya kering.
+         when 'rain_raw' then round((case when extract(epoch from t.ts)::bigint % 32400 < 2400 then 2600 else 300 end
+           + (random() - 0.5) * 120)::numeric)
          when 'temperature' then 29 + 3.5 * d.day + (random() - 0.5) * 0.6
          when 'humidity' then 68 - 12 * d.day + (random() - 0.5) * 4
          -- Gas berubah perlahan (dua gelombang ±5 jam & ±1,3 jam), bukan acak per baris.
@@ -42,6 +45,7 @@ select p.subsystem,
 from (
   values
     ('parking',       'slots_used',    'Slot Terisi',          'mobil'),
+    ('laundry_light', 'rain_raw',      'Nilai Sensor Hujan',   ''),
     ('laundry_light', 'temperature',   'Suhu Udara',           '°C'),
     ('laundry_light', 'humidity',      'Kelembapan Udara',     '%'),
     ('safety',        'gas_ppm',       'Kadar Gas',            'ppm'),

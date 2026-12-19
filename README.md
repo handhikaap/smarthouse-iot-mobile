@@ -14,7 +14,7 @@ Dibangun menggunakan **Flutter (Dart)** untuk Android (dan dapat dijalankan di C
 | Subsistem | PIC Hardware | Parameter & Aktuator |
 | :--- | :--- | :--- |
 | **Parkiran** | Imam & Wiky | Status slot parkir, palang parkir (Servo 1) |
-| **Jemuran & Lampu** | Opik & Fikhar | Suhu & kelembapan (DHT22), jemuran otomatis (Servo 2), LED lampu |
+| **Jemuran & Lampu** | Opik & Fikhar | Sensor hujan, jemuran otomatis (Servo 2), LED lampu |
 | **Keamanan (Gas & Api)** | Rici | Kadar gas (ppm), deteksi api, alarm/sirine darurat |
 | **Energi (Panel Surya)** | Satria | Kapasitas baterai (%), tegangan panel surya (V), status pengisian |
 

@@ -11,6 +11,8 @@ export const TELEMETRY_SCHEMA: Record<Subsystem, Record<string, Rule>> = {
     slots_total: { min: 1, max: 100, integer: true },
   },
   laundry_light: {
+    rain_raw: { min: 0, max: 4095, integer: true }, // ADC 12-bit ESP32, tinggi = basah
+    wet: 'boolean',
     temperature: { min: -20, max: 80 },
     humidity: { min: 0, max: 100 },
   },
@@ -29,6 +31,7 @@ export const TELEMETRY_SCHEMA: Record<Subsystem, Record<string, Rule>> = {
 export const HISTORY_SERIES: Record<Subsystem, Record<string, [name: string, unit: string]>> = {
   parking: { slots_used: ['Slot Terisi', 'mobil'] },
   laundry_light: {
+    rain_raw: ['Nilai Sensor Hujan', ''],
     temperature: ['Suhu Udara', '°C'],
     humidity: ['Kelembapan Udara', '%'],
   },

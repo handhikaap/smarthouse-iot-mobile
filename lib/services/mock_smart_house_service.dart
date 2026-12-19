@@ -44,7 +44,7 @@ class MockSmartHouseService implements SmartHouseService {
           name: 'Jemuran Pakaian',
           subsystemTitle: 'Jemuran & Lampu',
           isAutoMode: true,
-          automationRule: 'Masuk otomatis saat kelembapan > 75% atau hujan',
+          automationRule: 'Masuk otomatis saat sensor mendeteksi hujan',
           isActive: true,
           activeLabel: 'Keluar',
           inactiveLabel: 'Masuk',

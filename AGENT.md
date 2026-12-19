@@ -11,7 +11,7 @@ File ini berisi aturan arsitektur, konvensi kode, dan konteks proyek agar setiap
 - **Backend**: ESP32 → MQTT (Mosquitto di laptop, TLS + ACL per perangkat) → bridge Node.js → Supabase ← aplikasi mobile & website. Skema database, bridge, dan kontrak topik MQTT ada di folder `backend/` repo ini (lihat `backend/README.md`).
 - **4 Subsistem Hardware**:
   1. `SubsystemType.parking` — Parkiran (Imam & Wiky): slot parkir, palang parkir (Servo 1).
-  2. `SubsystemType.laundryLight` — Jemuran & Lampu (Opik & Fikhar): suhu & kelembapan (DHT22), jemuran (Servo 2), LED lampu.
+  2. `SubsystemType.laundryLight` — Jemuran & Lampu (Opik & Fikhar): sensor hujan, jemuran (Servo 2), LED lampu.
   3. `SubsystemType.safety` — Keamanan (Rici): kadar gas (ppm), deteksi api, alarm/sirine darurat.
   4. `SubsystemType.energy` — Energi (Satria): baterai (%), tegangan panel surya (V), status pengisian.
 
