@@ -9,10 +9,12 @@ import 'package:smart_house_app/models/subsystem_status.dart';
 import 'package:smart_house_app/providers/control_provider.dart';
 import 'package:smart_house_app/providers/dashboard_provider.dart';
 import 'package:smart_house_app/screens/control/control_screen.dart';
+import 'package:smart_house_app/screens/dashboard/dashboard_screen.dart';
 import 'package:smart_house_app/services/mock_smart_house_service.dart';
 import 'package:smart_house_app/widgets/device_tile.dart';
 import 'package:smart_house_app/widgets/photo_header.dart';
 import 'package:smart_house_app/widgets/reading_gauge.dart';
+import 'package:smart_house_app/widgets/subsystem_card.dart';
 
 const _lamp = ControllableDevice(
   id: ControlDeviceId.houseLamp,
@@ -207,5 +209,56 @@ void main() {
       );
       expect(tester.getSize(find.byType(Image)).width, photo);
     }
+  });
+
+  testWidgets('Kartu kondisi: panah hanya untuk satu masalah, tanpa bilah '
+      'kosong', (tester) async {
+    SubsystemStatus parking(bool online) => SubsystemStatus(
+      type: SubsystemType.parking,
+      title: 'Parkiran',
+      isOnline: online,
+      hasAlert: false,
+      metrics: const [],
+    );
+    final service = _FixedService();
+    final vm = DashboardProvider(service);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: vm,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const DashboardScreen(),
+        ),
+      ),
+    );
+    // (energi online, parkiran online) -> (ada panah, ada bilah)
+    for (final (energy, park, arrow, bar) in [
+      (true, true, false, true),
+      (true, false, true, true),
+      (false, false, false, false),
+    ]) {
+      service.subsystems = [_energy('80', online: energy), parking(park)];
+      await vm.refresh();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final card = find.ancestor(
+        of: find.text('Kondisi rumah'),
+        matching: find.byType(Card),
+      );
+      Finder inCard(Finder f) => find.descendant(of: card, matching: f);
+      expect(
+        inCard(find.byIcon(Icons.chevron_right_rounded)),
+        arrow ? findsOneWidget : findsNothing,
+      );
+      expect(
+        tester.widget<InkWell>(inCard(find.byType(InkWell))).onTap,
+        arrow ? isNotNull : isNull,
+      );
+      expect(
+        inCard(find.byType(LevelBar)),
+        bar ? findsOneWidget : findsNothing,
+      );
+    }
+    vm.dispose();
   });
 }

@@ -362,16 +362,18 @@ class _HouseStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.house;
     final hasAlert = subsystems.any((s) => s.hasAlert);
-    final problem =
-        subsystems.where((s) => s.hasAlert).firstOrNull ??
-        subsystems.where((s) => !s.isOnline).firstOrNull;
+    final problems = subsystems
+        .where((s) => hasAlert ? s.hasAlert : !s.isOnline)
+        .toList();
     final color = hasAlert
         ? c.negative
-        : (problem != null ? c.caution : c.accent);
+        : (problems.isNotEmpty ? c.caution : c.accent);
+    // Lebih dari satu masalah: tujuannya tidak jelas, pilih dari daftar subsistem.
+    final target = problems.length == 1 ? problems.single : null;
 
     return Card(
       child: InkWell(
-        onTap: problem == null ? null : () => onOpen(problem.type),
+        onTap: target == null ? null : () => onOpen(target.type),
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
@@ -380,7 +382,7 @@ class _HouseStatusCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    problem == null
+                    problems.isEmpty
                         ? Icons.eco_rounded
                         : Icons.warning_amber_rounded,
                     size: 34,
@@ -421,17 +423,18 @@ class _HouseStatusCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (problem != null)
+                  if (target != null)
                     Icon(Icons.chevron_right_rounded, color: c.textPrimary),
                 ],
               ),
-              const SizedBox(height: 14),
-              LevelBar(
-                fraction: subsystems.isEmpty
-                    ? 0
-                    : onlineCount / subsystems.length,
-                color: color,
-              ),
+              // Bilah kosong hanya terlihat seperti garis nyasar.
+              if (onlineCount > 0) ...[
+                const SizedBox(height: 14),
+                LevelBar(
+                  fraction: onlineCount / subsystems.length,
+                  color: color,
+                ),
+              ],
             ],
           ),
         ),
