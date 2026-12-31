@@ -1,7 +1,8 @@
-/// Pilihan filter periode wajib sesuai modul IoT (1, 3, 7, 14, dan 30 hari).
+/// Pilihan filter periode: wajib modul IoT (1, 3, 7, 14, 30 hari) + 5 hari.
 enum HistoryPeriod {
   day1(1, '1 Hari'),
   day3(3, '3 Hari'),
+  day5(5, '5 Hari'),
   day7(7, '7 Hari'),
   day14(14, '14 Hari'),
   day30(30, '30 Hari');

@@ -36,7 +36,7 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
    - *AlertBanner* otomatis saat ada subsistem dalam kondisi bahaya.
    - 4 kartu subsistem (Parkiran, Jemuran & Lampu, Keamanan, Energi) dengan kotak metrik 2 kolom yang tersinkronisasi dengan tab Kontrol.
 4. **Halaman Detail Subsistem & Grafik Historis (`lib/screens/subsystem_detail/subsystem_detail_screen.dart`)**
-   - Header foto dengan metrik terkini, *gauge* pengukuran terakhir (hanya baca), kondisi *live* terbaru + **Filter Periode Wajib Modul: `1 Hari`, `3 Hari`, `7 Hari`, `14 Hari`, `30 Hari`**.
+   - Header foto dengan metrik terkini, *gauge* pengukuran terakhir (hanya baca), kondisi *live* terbaru + **Filter Periode: `1 Hari`, `3 Hari`, `5 Hari`, `7 Hari`, `14 Hari`, `30 Hari`**.
    - Grafik garis interaktif menggunakan `fl_chart` lengkap dengan *tooltip* sentuh dan pilihan multi-parameter (misal Suhu vs Kelembapan, Baterai vs Tegangan Surya).
    - Grid statistik 2×2 wajib modul (**Rata-rata, Minimum, Maksimum, Jumlah Data**, dan waktu pembaruan terakhir) + 5 riwayat pengukuran terakhir.
 5. **Halaman Kontrol & Otomatisasi (`lib/screens/control/control_screen.dart`)**

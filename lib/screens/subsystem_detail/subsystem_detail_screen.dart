@@ -359,7 +359,7 @@ class _FloatingMetric extends StatelessWidget {
   }
 }
 
-/// Filter periode wajib modul (1, 3, 7, 14, 30 hari) sebagai deretan kotak.
+/// Filter periode (1, 3, 5, 7, 14, 30 hari) sebagai deretan kotak.
 /// Selebar layar; pada teks besar bisa digulir mendatar.
 class _PeriodPicker extends StatelessWidget {
   final HistoryPeriod selected;
