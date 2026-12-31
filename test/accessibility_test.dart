@@ -50,6 +50,11 @@ void main() {
           }
         }
         expect(
+          _contrast(c.onAccent, c.accent),
+          greaterThanOrEqualTo(4.5),
+          reason: 'teks chip terpilih di atas hijau',
+        );
+        expect(
           _contrast(c.onNegative, c.negative),
           greaterThanOrEqualTo(4.5),
           reason: 'angka badge di atas merah',
@@ -144,7 +149,7 @@ void main() {
     // Gulir sampai bawah agar semua item daftar ikut dibangun dan diukur.
     Future<void> scrollThrough(String where) async {
       for (var i = 0; i < 12; i++) {
-        await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+        await tester.dragFrom(const Offset(180, 450), const Offset(0, -300));
         await tester.pump(const Duration(milliseconds: 300));
         noOverflow('$where (gulir ${i + 1})');
       }
@@ -155,6 +160,9 @@ void main() {
       await tester.pump();
       noOverflow('Login');
 
+      // Header foto + teks 200%: tombolnya perlu digulir dulu.
+      await tester.ensureVisible(find.text('Masuk'));
+      await tester.pump();
       await tester.tap(find.text('Masuk'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
@@ -179,7 +187,7 @@ void main() {
       await scrollThrough('Dashboard');
 
       for (final tab in ['Kontrol', 'Notifikasi', 'Pengaturan']) {
-        await tester.tap(find.text(tab).last);
+        await tester.tap(find.widgetWithText(NavigationDestination, tab));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
         noOverflow(tab);

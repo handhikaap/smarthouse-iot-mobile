@@ -87,7 +87,7 @@ enum CommandPhase {
   sending('Mengirim perintah ke server'),
 
   /// Server menerima perintah; menunggu ack dari ESP32 lewat bridge MQTT.
-  awaitingDevice('Menunggu konfirmasi perangkat');
+  awaitingDevice('Menunggu perangkat');
 
   final String label;
   const CommandPhase(this.label);

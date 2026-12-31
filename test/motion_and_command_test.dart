@@ -229,7 +229,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Tidak tersambung'), findsNothing);
-    expect(find.text('82 %', findRichText: true), findsOneWidget);
+    // Kotak metrik dan kartu subsistem.
+    expect(find.text('82 %', findRichText: true), findsNWidgets(2));
 
     unawaited(vm.refresh());
     service.subsystemCalls.last.completeError(Exception('offline'));
@@ -239,7 +240,8 @@ void main() {
 
     expect(find.text('Tidak tersambung'), findsOneWidget);
     // Data lama tetap tampil, tidak dikosongkan.
-    expect(find.text('82 %', findRichText: true), findsOneWidget);
+    // Kotak metrik dan kartu subsistem.
+    expect(find.text('82 %', findRichText: true), findsNWidgets(2));
 
     await tester.pumpWidget(const SizedBox());
     vm.dispose();
@@ -315,7 +317,7 @@ void main() {
     expect(taps, 1);
 
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Menunggu konfirmasi perangkat'), findsOneWidget);
+    expect(find.text('Menunggu perangkat'), findsOneWidget);
     expect(find.text('Matikan'), findsNothing);
     expect(find.text('ON'), findsOneWidget);
   });

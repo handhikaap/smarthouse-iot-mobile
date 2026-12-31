@@ -185,11 +185,11 @@ class _PendingCommand extends StatelessWidget {
       label: phase.label,
       child: ExcludeSemantics(
         child: Container(
-          height: 44,
+          height: 48,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: c.raised,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

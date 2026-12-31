@@ -19,7 +19,7 @@ class AlertBanner extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: c.negative.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           border: Border.all(color: c.negative.withValues(alpha: 0.24)),
         ),
         child: Row(

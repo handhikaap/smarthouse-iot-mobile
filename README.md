@@ -26,21 +26,22 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 
 1. **Setup Proyek & Sistem Desain (`lib/core/theme/app_theme.dart`)**
    - Proyek Flutter Android + Web dengan library `provider`, `dio`, dan `fl_chart`.
-   - Sistem tema khusus (*warm-stone* + *deep-emerald*, *hairline border*, *tabular figures*, warna aksen tiap subsistem) yang mendukung **Mode Terang** dan **Mode Gelap**.
+   - Sistem tema khusus (hijau daun di atas kanvas putih kehijauan, kartu putih membulat, foto header, font Figtree, *tabular figures*) yang mendukung **Mode Terang** dan **Mode Gelap**.
 2. **Halaman Login (`lib/screens/auth/login_screen.dart`)**
    - Validasi form email & password, tombol tampilkan/sembunyikan password, *loading state*, serta tombol ubah **Alamat Server API** sebelum login.
    - Akun demo (mode simulasi): `admin@smarthouse.id` / `123456`.
 3. **Dashboard Utama (`lib/screens/dashboard/dashboard_screen.dart`)**
-   - *Hero card* ringkasan rumah (status normal/waspada, jam *update* otomatis tiap 5 detik, jumlah subsistem online).
+   - Header foto berisi sapaan dan tombol notifikasi, lalu kartu kondisi rumah (status normal/waspada, jam *update* otomatis tiap 5 detik, jumlah subsistem online).
+   - 4 kotak metrik utama (misal Suhu, Kelembapan, Gas, Baterai) dengan garis kecil dari pembacaan terakhir.
    - *AlertBanner* otomatis saat ada subsistem dalam kondisi bahaya.
    - 4 kartu subsistem (Parkiran, Jemuran & Lampu, Keamanan, Energi) dengan kotak metrik 2 kolom yang tersinkronisasi dengan tab Kontrol.
 4. **Halaman Detail Subsistem & Grafik Historis (`lib/screens/subsystem_detail/subsystem_detail_screen.dart`)**
-   - Menampilkan kondisi *live* terbaru + **Filter Periode Wajib Modul: `1 Hari`, `3 Hari`, `7 Hari`, `14 Hari`, `30 Hari`**.
+   - Header foto dengan metrik terkini, *gauge* pengukuran terakhir (hanya baca), kondisi *live* terbaru + **Filter Periode Wajib Modul: `1 Hari`, `3 Hari`, `7 Hari`, `14 Hari`, `30 Hari`**.
    - Grafik garis interaktif menggunakan `fl_chart` lengkap dengan *tooltip* sentuh dan pilihan multi-parameter (misal Suhu vs Kelembapan, Baterai vs Tegangan Surya).
    - Grid statistik 2×2 wajib modul (**Rata-rata, Minimum, Maksimum, Jumlah Data**, dan waktu pembaruan terakhir) + 5 riwayat pengukuran terakhir.
 5. **Halaman Kontrol & Otomatisasi (`lib/screens/control/control_screen.dart`)**
    - Kontrol 4 aktuator: **Palang Parkir**, **Jemuran Pakaian**, **Lampu LED Rumah**, dan **Alarm Darurat**.
-   - Sakelar **Mode Otomatis / Manual** beserta keterangan aturan otomatisasinya.
+   - Grid perangkat berfoto dengan tombol daya dan filter per subsistem. Ketuk kartu untuk membuka panel berisi sakelar **Mode Otomatis / Manual**, aturan otomatisasi, dan tombol aksi.
    - **Dialog Konfirmasi Keselamatan** untuk perangkat sensitif (Palang Parkir & Alarm Darurat).
    - **Riwayat Controlling** dengan alur status eksekusi `Mengirim` → `Berhasil` / `Gagal`, langsung menyinkronkan status kartu di Dashboard.
 6. **Tab Notifikasi & Mode Senyap (`lib/screens/notifications/notifications_screen.dart`)**
@@ -74,7 +75,9 @@ lib/
 ├─ app.dart                         # MultiProvider, tema, dan auth gate (Login <-> HomeShell)
 ├─ core/
 │   ├─ config/supabase_config.dart  # Kredensial Supabase dari --dart-define
-│   └─ theme/app_theme.dart         # Sistem desain: warna, tipografi, tema terang & gelap
+│   └─ theme/
+│       ├─ app_theme.dart           # Sistem desain: warna, tipografi, tema terang & gelap
+│       └─ app_images.dart          # Foto per subsistem & perangkat (assets/images/)
 ├─ models/                          # Cetakan data immutable (DTO)
 │   ├─ auth_session.dart
 │   ├─ subsystem_status.dart
@@ -108,7 +111,12 @@ lib/
     ├─ subsystem_card.dart
     ├─ history_line_chart.dart
     ├─ stats_summary_grid.dart
-    ├─ device_control_card.dart
+    ├─ device_control_card.dart     # Isi panel bawah di tab Kontrol
+    ├─ device_tile.dart             # Kartu foto + tombol daya di grid Kontrol
+    ├─ metric_tile.dart
+    ├─ photo_header.dart
+    ├─ reading_gauge.dart
+    ├─ two_column_grid.dart
     ├─ control_log_tile.dart
     └─ notification_tile.dart
 ```

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../models/auth_session.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../control/control_screen.dart';
@@ -46,13 +48,6 @@ class _HomeShellState extends State<HomeShell>
     if (context.motion.ambient) _tabFade.forward(from: 0);
   }
 
-  static const List<Widget> _pages = [
-    DashboardScreen(),
-    ControlScreen(),
-    NotificationsScreen(),
-    SettingsScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final unreadCount = context.select<NotificationProvider, int>(
@@ -61,7 +56,20 @@ class _HomeShellState extends State<HomeShell>
     final alertsEnabled = context.select<SettingsProvider, bool>(
       (s) => s.alertsEnabled,
     );
-    final safeIndex = _selectedIndex.clamp(0, _pages.length - 1);
+    final user = context.select<AuthProvider, UserAccount?>((a) => a.user);
+    final c = context.house;
+    final pages = [
+      DashboardScreen(
+        userName: user?.name,
+        userInitials: user?.initials,
+        unreadCount: alertsEnabled ? unreadCount : 0,
+        onOpenNotifications: () => _selectTab(2),
+      ),
+      const ControlScreen(),
+      const NotificationsScreen(),
+      const SettingsScreen(),
+    ];
+    final safeIndex = _selectedIndex.clamp(0, pages.length - 1);
 
     return Scaffold(
       body: FadeTransition(
@@ -70,56 +78,70 @@ class _HomeShellState extends State<HomeShell>
           index: safeIndex,
           children: [
             // Tab tersembunyi tidak menjalankan animasi (hemat baterai).
-            for (var i = 0; i < _pages.length; i++)
-              TickerMode(enabled: i == safeIndex, child: _pages[i]),
+            for (var i = 0; i < pages.length; i++)
+              TickerMode(enabled: i == safeIndex, child: pages[i]),
           ],
         ),
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: context.house.hairline)),
-        ),
-        child: NavigationBar(
-          selectedIndex: safeIndex,
-          onDestinationSelected: _selectTab,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard_rounded),
-              label: 'Dashboard',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.tune_outlined),
-              selectedIcon: Icon(Icons.tune_rounded),
-              label: 'Kontrol',
-            ),
-            NavigationDestination(
-              icon: Badge.count(
-                count: unreadCount,
-                isLabelVisible: alertsEnabled && unreadCount > 0,
-                child: Icon(
-                  alertsEnabled
-                      ? Icons.notifications_outlined
-                      : Icons.notifications_off_outlined,
-                ),
+      // Pil mengambang; labelnya tetap ada sebagai tooltip dan untuk TalkBack.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 12),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          decoration: ShapeDecoration(
+            color: c.surface,
+            shape: StadiumBorder(side: BorderSide(color: c.hairline)),
+            shadows: const [
+              BoxShadow(
+                color: Color(0x2414301A),
+                blurRadius: 16,
+                offset: Offset(0, 4),
               ),
-              selectedIcon: Badge.count(
-                count: unreadCount,
-                isLabelVisible: alertsEnabled && unreadCount > 0,
-                child: Icon(
-                  alertsEnabled
-                      ? Icons.notifications_rounded
-                      : Icons.notifications_off_rounded,
-                ),
+            ],
+          ),
+          child: NavigationBar(
+            selectedIndex: safeIndex,
+            onDestinationSelected: _selectTab,
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded),
+                label: 'Dashboard',
               ),
-              label: 'Notifikasi',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: 'Pengaturan',
-            ),
-          ],
+              const NavigationDestination(
+                icon: Icon(Icons.tune_outlined),
+                selectedIcon: Icon(Icons.tune_rounded),
+                label: 'Kontrol',
+              ),
+              NavigationDestination(
+                icon: Badge.count(
+                  count: unreadCount,
+                  isLabelVisible: alertsEnabled && unreadCount > 0,
+                  child: Icon(
+                    alertsEnabled
+                        ? Icons.notifications_outlined
+                        : Icons.notifications_off_outlined,
+                  ),
+                ),
+                selectedIcon: Badge.count(
+                  count: unreadCount,
+                  isLabelVisible: alertsEnabled && unreadCount > 0,
+                  child: Icon(
+                    alertsEnabled
+                        ? Icons.notifications_rounded
+                        : Icons.notifications_off_rounded,
+                  ),
+                ),
+                label: 'Notifikasi',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings_rounded),
+                label: 'Pengaturan',
+              ),
+            ],
+          ),
         ),
       ),
     );

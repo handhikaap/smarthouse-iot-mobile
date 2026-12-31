@@ -200,7 +200,7 @@ class LoadingSkeleton extends StatelessWidget {
                     height: blockHeights[i],
                     decoration: BoxDecoration(
                       color: c.raised,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
                     ),
                   ),
                 ],
@@ -235,7 +235,7 @@ class StaleDataBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
         decoration: BoxDecoration(
           color: c.caution.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           border: Border.all(color: c.caution.withValues(alpha: 0.3)),
         ),
         child: Row(

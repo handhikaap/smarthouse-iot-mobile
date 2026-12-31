@@ -43,7 +43,7 @@ void main() {
           .style
           ?.color;
 
-      expect(colorOf('dipilih'), c.accent);
+      expect(colorOf('dipilih'), c.onAccent);
       expect(colorOf('biasa'), c.textSecondary);
     });
   }

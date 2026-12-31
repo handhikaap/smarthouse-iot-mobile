@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_images.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../widgets/motion_widgets.dart';
-import '../../widgets/status_chip.dart';
+import '../../widgets/photo_header.dart';
 
 /// Halaman masuk akun dan konfigurasi alamat server.
 class LoginScreen extends StatefulWidget {
@@ -88,56 +89,68 @@ class _LoginScreenState extends State<LoginScreen> {
       (s) => s.serverBaseUrl,
     );
     final c = context.house;
+    final photoSpace = MediaQuery.sizeOf(context).height * 0.24;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            PhotoHeader(
+              image: AppImages.home,
+              photoSpace: photoSpace,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(24, 32, 24, photoSpace),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: c.accent,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Icon(
+                            Icons.eco_rounded,
+                            size: 36,
+                            color: c.onAccent,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Smart House 1',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 30,
+                            height: 1.15,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Pantau dan kendalikan rumah Kelompok 4',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              constraints: const BoxConstraints(maxWidth: 448),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Tanda merek: rumah + lampu indikator, datar satu warna.
-                  Center(
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Stack(
-                        children: [
-                          Icon(
-                            Icons.home_outlined,
-                            size: 48,
-                            color: c.textPrimary,
-                          ),
-                          const Positioned(
-                            right: 0,
-                            top: 2,
-                            child: IndicatorLamp(tone: LampTone.on),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Smart House 1',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 28,
-                      height: 1.15,
-                      fontWeight: FontWeight.w500,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pantau dan kendalikan rumah Kelompok 4',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 15, color: c.textSecondary),
-                  ),
-                  const SizedBox(height: 32),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
@@ -211,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: c.negative.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
                                     child: Text(
                                       auth.error ?? '',
@@ -271,7 +284,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

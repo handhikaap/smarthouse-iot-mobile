@@ -52,6 +52,26 @@ class DashboardProvider extends ChangeNotifier {
   List<SubsystemStatus> get alerts =>
       _subsystems.where((s) => s.hasAlert).toList();
 
+  /// Pembacaan terakhir (maks. 30) per metrik angka, untuk garis kecil di
+  /// Beranda. Hanya di memori; riwayat lengkap ada di halaman Detail.
+  final Map<(SubsystemType, String), List<double>> _trends = {};
+
+  List<double> trendOf(SubsystemType type, String label) =>
+      _trends[(type, label)] ?? const [];
+
+  void _recordTrends() {
+    for (final s in _subsystems) {
+      // Terputus: jangan sambungkan garis melewati jeda tanpa data.
+      if (!s.isOnline) _trends.removeWhere((key, _) => key.$1 == s.type);
+      for (final m in s.metrics) {
+        final value = double.tryParse(m.value.replaceAll(',', '.'));
+        if (value == null) continue;
+        final all = [...trendOf(s.type, m.label), value];
+        _trends[(s.type, m.label)] = all.length > 30 ? all.sublist(1) : all;
+      }
+    }
+  }
+
   Future<void> refresh() async {
     final seq = ++_requestSeq;
     try {
@@ -59,6 +79,7 @@ class DashboardProvider extends ChangeNotifier {
       if (_disposed == true || seq < _appliedSeq) return;
       _appliedSeq = seq;
       _subsystems = result;
+      _recordTrends();
       _error = null;
       _lastUpdated = DateTime.now();
     } catch (e) {

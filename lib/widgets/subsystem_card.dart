@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_images.dart';
 import '../core/theme/app_theme.dart';
 import '../models/subsystem_status.dart';
 import 'motion_widgets.dart';
@@ -13,20 +14,13 @@ class SubsystemCard extends StatelessWidget {
 
   const SubsystemCard({super.key, required this.status, this.onTap});
 
-  IconData get _icon => switch (status.type) {
-    SubsystemType.parking => Icons.garage_outlined,
-    SubsystemType.laundryLight => Icons.wb_sunny_outlined,
-    SubsystemType.safety => Icons.shield_outlined,
-    SubsystemType.energy => Icons.solar_power_outlined,
-  };
-
   @override
   Widget build(BuildContext context) {
     final c = context.house;
 
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         side: BorderSide(
           color: status.hasAlert
               ? c.negative.withValues(alpha: 0.4)
@@ -42,8 +36,18 @@ class SubsystemCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(_icon, size: 20, color: c.textMuted),
-                  const SizedBox(width: 8),
+                  ExcludeSemantics(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.asset(
+                        status.type.photo,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       status.title,
@@ -143,7 +147,7 @@ class _MetricCell extends StatelessWidget {
         ),
         if (percent != null) ...[
           const SizedBox(height: 6),
-          _LevelBar(fraction: percent, color: levelColor),
+          LevelBar(fraction: percent, color: levelColor),
         ],
       ],
     );
@@ -152,11 +156,11 @@ class _MetricCell extends StatelessWidget {
 
 /// Batang tipis 0–100%. Hanya batangnya yang meluncur ke nilai baru;
 /// angka di atasnya selalu nilai sensor asli.
-class _LevelBar extends StatelessWidget {
+class LevelBar extends StatelessWidget {
   final double fraction;
   final Color color;
 
-  const _LevelBar({required this.fraction, required this.color});
+  const LevelBar({super.key, required this.fraction, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -164,9 +168,9 @@ class _LevelBar extends StatelessWidget {
     final motion = context.motion;
     return ExcludeSemantics(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(3),
         child: Container(
-          height: 4,
+          height: 6,
           color: c.raised,
           alignment: AlignmentDirectional.centerStart,
           child: TweenAnimationBuilder<double>(
