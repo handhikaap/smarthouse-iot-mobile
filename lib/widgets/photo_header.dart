@@ -20,6 +20,27 @@ class PhotoHeader extends StatelessWidget {
     this.photoSpace,
   });
 
+  static const _maxPhotoWidth = 720.0;
+
+  /// Jendela lebar (web/tablet): foto selebar layar akan pecah dan terpotong
+  /// jadi pita, jadi lebarnya dibatasi dan sisinya memudar ke kanvas.
+  Widget _widePhoto(Color canvas) {
+    final clear = canvas.withValues(alpha: 0);
+    return Center(
+      child: Container(
+        width: _maxPhotoWidth,
+        height: double.infinity,
+        foregroundDecoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [canvas, clear, clear, canvas],
+            stops: const [0, 0.25, 0.75, 1],
+          ),
+        ),
+        child: Image.asset(image, fit: BoxFit.cover),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final canvas = context.house.canvas;
@@ -28,12 +49,19 @@ class PhotoHeader extends StatelessWidget {
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Stack(
         children: [
+          // 1 px lebih pendek dari selubungnya: pada tinggi pecahan, tepi foto
+          // tidak mengintip sebagai garis tipis.
           Positioned.fill(
+            bottom: 1,
             child: ExcludeSemantics(
-              child: Image.asset(
-                image,
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
+              child: LayoutBuilder(
+                builder: (_, box) => box.maxWidth <= _maxPhotoWidth
+                    ? Image.asset(
+                        image,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                      )
+                    : _widePhoto(canvas),
               ),
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:smart_house_app/core/theme/app_images.dart';
 import 'package:smart_house_app/core/theme/app_theme.dart';
 import 'package:smart_house_app/models/device_control.dart';
 import 'package:smart_house_app/models/sensor_history.dart';
@@ -10,6 +11,7 @@ import 'package:smart_house_app/providers/dashboard_provider.dart';
 import 'package:smart_house_app/screens/control/control_screen.dart';
 import 'package:smart_house_app/services/mock_smart_house_service.dart';
 import 'package:smart_house_app/widgets/device_tile.dart';
+import 'package:smart_house_app/widgets/photo_header.dart';
 import 'package:smart_house_app/widgets/reading_gauge.dart';
 
 const _lamp = ControllableDevice(
@@ -183,5 +185,27 @@ void main() {
     await tester.pump();
     expect(find.text('Alarm Darurat'), findsOneWidget);
     expect(find.text('Palang Parkir'), findsNothing);
+  });
+
+  testWidgets('Header foto: penuh di HP, lebarnya dibatasi di jendela lebar', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final (window, photo) in [(390.0, 390.0), (1477.0, 720.0)]) {
+      tester.view.physicalSize = Size(window, 800);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(
+            body: PhotoHeader(
+              image: AppImages.home,
+              child: SizedBox(width: double.infinity, height: 300),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(Image)).width, photo);
+    }
   });
 }
