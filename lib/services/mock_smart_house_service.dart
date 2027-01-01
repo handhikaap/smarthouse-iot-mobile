@@ -207,6 +207,15 @@ class MockSmartHouseService implements SmartHouseService {
         severity: NotificationSeverity.warning,
       );
     }
+    if (energyOnline && !wasEnergyOnline) {
+      _pushAlertWithCooldown(
+        key: 'energy_online',
+        title: 'Subsistem Energi Kembali Online',
+        message: 'Perangkat pemantau panel surya kembali terhubung.',
+        subsystemType: SubsystemType.energy,
+        severity: NotificationSeverity.info,
+      );
+    }
 
     return [
       SubsystemStatus(

@@ -20,6 +20,20 @@ class SupabaseSmartHouseService implements SmartHouseService {
   static const _commandTimeout = Duration(seconds: 12);
   static const _pollInterval = Duration(milliseconds: 400);
 
+  /// Jika bridge mati mendadak, `is_online` di DB bisa nyangkut `true`.
+  /// Subsistem dianggap offline bila `last_seen_at` lebih tua dari batas ini.
+  static const onlineStaleThreshold = Duration(minutes: 2);
+
+  static bool isFreshOnline({
+    required bool dbOnline,
+    required DateTime? lastSeenAt,
+    DateTime? now,
+  }) {
+    if (!dbOnline || lastSeenAt == null) return false;
+    final ref = (now ?? DateTime.now()).toUtc();
+    return ref.difference(lastSeenAt.toUtc()) <= onlineStaleThreshold;
+  }
+
   SupabaseSmartHouseService(this._client);
 
   // ---------------------------------------------------------------------------
@@ -128,15 +142,22 @@ class SupabaseSmartHouseService implements SmartHouseService {
   Future<List<SubsystemStatus>> fetchSubsystems() async {
     final rows = await _client
         .from('subsystems')
-        .select('type, title, is_online, has_alert, metrics');
+        .select('type, title, is_online, has_alert, metrics, last_seen_at');
 
+    final now = DateTime.now();
     final result = [
       for (final row in rows)
         if (_subsystemFromDb(row['type'] as String) case final type?)
           SubsystemStatus(
             type: type,
             title: row['title'] as String,
-            isOnline: row['is_online'] as bool,
+            isOnline: isFreshOnline(
+              dbOnline: row['is_online'] as bool,
+              lastSeenAt: row['last_seen_at'] is String
+                  ? DateTime.tryParse(row['last_seen_at'] as String)
+                  : null,
+              now: now,
+            ),
             hasAlert: row['has_alert'] as bool,
             metrics: [
               for (final m
