@@ -10,14 +10,19 @@ import 'smart_house_service.dart';
 /// Data palsu agar UI bisa dibuat sebelum hardware & backend siap.
 /// Semua penyimpanan memakai lazy getter (`??=`) agar tetap aman saat Hot Reload.
 class MockSmartHouseService implements SmartHouseService {
+  /// Meniru gas_alert_ppm() di database.
+  static const _gasAlertPpm = 230;
+
   final _random = Random();
 
   Map<ControlDeviceId, ControllableDevice>? _devicesStore;
   List<ControlLog>? _logsStore;
   List<AppNotification>? _notificationsStore;
   Map<String, DateTime>? _lastAlertAtStore;
+  _MockSensors? _sensorsStore;
 
   Map<String, DateTime> get _lastAlertAt => _lastAlertAtStore ??= {};
+  _MockSensors get _sensors => _sensorsStore ??= _MockSensors();
 
   Map<ControlDeviceId, ControllableDevice> get _devices =>
       _devicesStore ??= {
@@ -39,7 +44,7 @@ class MockSmartHouseService implements SmartHouseService {
           name: 'Jemuran Pakaian',
           subsystemTitle: 'Jemuran & Lampu',
           isAutoMode: true,
-          automationRule: 'Masuk otomatis saat kelembapan > 75% atau hujan',
+          automationRule: 'Masuk otomatis saat sensor mendeteksi hujan',
           isActive: true,
           activeLabel: 'Keluar',
           inactiveLabel: 'Masuk',
@@ -141,6 +146,10 @@ class MockSmartHouseService implements SmartHouseService {
     );
   }
 
+  /// Data dummy tidak menyimpan sesi: setiap kali dibuka mulai dari Login.
+  @override
+  Future<UserAccount?> restoreSession() async => null;
+
   @override
   Future<void> logout() async {
     await Future.delayed(const Duration(milliseconds: 200));
@@ -150,9 +159,19 @@ class MockSmartHouseService implements SmartHouseService {
   Future<List<SubsystemStatus>> fetchSubsystems() async {
     await Future.delayed(const Duration(milliseconds: 500));
 
-    final gas = 150 + _random.nextInt(100); // ppm
-    final battery = 60 + _random.nextInt(40); // %
-    final energyOnline = _random.nextInt(10) != 0;
+    // Nilai berlanjut dari polling sebelumnya (seperti sensor), bukan acak baru.
+    final s = _sensors..step(_random);
+    final gas = s.gas.round(); // ppm
+    final battery = s.battery.round(); // %
+    final energyOnline = s.energyOnline;
+
+    // Histeresis & notifikasi saat transisi, sama dengan trigger database.
+    final wasGasHigh = s.gasHigh;
+    final wasBatteryLow = s.batteryLow;
+    final wasEnergyOnline = s.lastEnergyOnline;
+    s.gasHigh = gas > _gasAlertPpm || (wasGasHigh && gas >= _gasAlertPpm - 10);
+    s.batteryLow = battery < 68 || (wasBatteryLow && battery < 70);
+    s.lastEnergyOnline = energyOnline;
 
     final gate = _devices[ControlDeviceId.parkingGate]!;
     final clothesline = _devices[ControlDeviceId.clothesline]!;
@@ -160,16 +179,17 @@ class MockSmartHouseService implements SmartHouseService {
     final alarm = _devices[ControlDeviceId.safetyAlarm]!;
 
     // Catat notifikasi otomatis bila terdeteksi kondisi bahaya/gangguan baru.
-    if (gas > 230) {
+    if (s.gasHigh && !wasGasHigh) {
       _pushAlertWithCooldown(
         key: 'high_gas',
-        title: 'Peringatan Kadar Gas Tinggi!',
-        message: 'Sensor keamanan membaca kadar gas $gas ppm (> 230 ppm).',
+        title: 'Kadar gas tinggi',
+        message:
+            'Sensor keamanan membaca kadar gas $gas ppm (> $_gasAlertPpm ppm).',
         subsystemType: SubsystemType.safety,
         severity: NotificationSeverity.critical,
       );
     }
-    if (battery < 68) {
+    if (s.batteryLow && !wasBatteryLow) {
       _pushAlertWithCooldown(
         key: 'low_battery',
         title: 'Kapasitas Baterai Rendah',
@@ -178,13 +198,22 @@ class MockSmartHouseService implements SmartHouseService {
         severity: NotificationSeverity.warning,
       );
     }
-    if (!energyOnline) {
+    if (!energyOnline && wasEnergyOnline) {
       _pushAlertWithCooldown(
         key: 'energy_offline',
         title: 'Subsistem Energi Offline',
         message: 'Perangkat pemantau panel surya tidak merespons koneksi.',
         subsystemType: SubsystemType.energy,
         severity: NotificationSeverity.warning,
+      );
+    }
+    if (energyOnline && !wasEnergyOnline) {
+      _pushAlertWithCooldown(
+        key: 'energy_online',
+        title: 'Subsistem Energi Kembali Online',
+        message: 'Perangkat pemantau panel surya kembali terhubung.',
+        subsystemType: SubsystemType.energy,
+        severity: NotificationSeverity.info,
       );
     }
 
@@ -207,12 +236,12 @@ class MockSmartHouseService implements SmartHouseService {
         metrics: [
           Metric(
             label: 'Suhu',
-            value: (27 + _random.nextDouble() * 3).toStringAsFixed(1),
+            value: s.temperature.toStringAsFixed(1),
             unit: '°C',
           ),
           Metric(
             label: 'Kelembapan',
-            value: (60 + _random.nextInt(15)).toString(),
+            value: s.humidity.round().toString(),
             unit: '%',
           ),
           Metric(label: 'Jemuran', value: clothesline.currentStateLabel),
@@ -223,7 +252,7 @@ class MockSmartHouseService implements SmartHouseService {
         type: SubsystemType.safety,
         title: 'Keamanan',
         isOnline: true,
-        hasAlert: gas > 230 || alarm.isActive,
+        hasAlert: s.gasHigh || alarm.isActive,
         metrics: [
           Metric(label: 'Gas', value: '$gas', unit: 'ppm'),
           const Metric(label: 'Api', value: 'Tidak ada'),
@@ -234,10 +263,18 @@ class MockSmartHouseService implements SmartHouseService {
         type: SubsystemType.energy,
         title: 'Energi',
         isOnline: energyOnline,
-        hasAlert: battery < 70,
+        hasAlert: s.batteryLow,
         metrics: [
           Metric(label: 'Baterai', value: '$battery', unit: '%'),
-          const Metric(label: 'Panel surya', value: 'Mengisi'),
+          Metric(
+            label: 'Tegangan panel',
+            value: s.solarVoltage.toStringAsFixed(1),
+            unit: 'V',
+          ),
+          Metric(
+            label: 'Panel surya',
+            value: s.solarVoltage > 12 ? 'Mengisi' : 'Tidak mengisi',
+          ),
         ],
       ),
     ];
@@ -253,11 +290,12 @@ class MockSmartHouseService implements SmartHouseService {
     return switch (type) {
       SubsystemType.parking => [
           _generateSeries(
-            name: 'Kendaraan Masuk',
+            name: 'Slot Terisi',
             unit: 'mobil',
             period: period,
-            minVal: 1,
-            maxVal: 8,
+            minVal: 0,
+            maxVal: 2,
+            decimals: 0,
             seed: 10 + period.days,
           ),
         ],
@@ -287,6 +325,7 @@ class MockSmartHouseService implements SmartHouseService {
             minVal: 145,
             maxVal: 245,
             seed: 40 + period.days,
+            alertThreshold: _gasAlertPpm.toDouble(),
           ),
         ],
       SubsystemType.energy => [
@@ -327,8 +366,11 @@ class MockSmartHouseService implements SmartHouseService {
     required ControlDeviceId deviceId,
     bool? targetActive,
     bool? targetAutoMode,
+    void Function()? onAccepted,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 150));
+    onAccepted?.call();
+    await Future.delayed(const Duration(milliseconds: 350));
 
     final current = _devices[deviceId]!;
     final updated = current.copyWith(
@@ -402,6 +444,15 @@ class MockSmartHouseService implements SmartHouseService {
     }
   }
 
+  @override
+  Future<void> markNotificationsUnread(Set<String> notificationIds) async {
+    for (var i = 0; i < _notifications.length; i++) {
+      if (notificationIds.contains(_notifications[i].id)) {
+        _notifications[i] = _notifications[i].copyWith(isRead: false);
+      }
+    }
+  }
+
   /// Mencegah spam notifikasi serupa dengan jeda minimal 30 detik.
   void _pushAlertWithCooldown({
     required String key,
@@ -436,24 +487,74 @@ class MockSmartHouseService implements SmartHouseService {
     required double minVal,
     required double maxVal,
     required int seed,
+    int decimals = 1,
+    double? alertThreshold,
   }) {
     final rng = Random(seed);
     final now = DateTime.now();
-    final sampleCount = period == HistoryPeriod.day1
-        ? 12
-        : (period.days <= 14 ? period.days * 2 : 30);
-    final totalMinutes = period.days * 24 * 60;
-    final stepMinutes = totalMinutes ~/ sampleCount;
+    // Sama dengan get_history: 60 bucket selebar period.bucketMinutes, supaya
+    // grafik tidak memutus garis di antara titik (jeda > 2 bucket).
+    const sampleCount = 60;
+    final stepMinutes = period.bucketMinutes;
 
     final points = List<HistoryPoint>.generate(sampleCount, (i) {
       final time = now.subtract(
         Duration(minutes: (sampleCount - 1 - i) * stepMinutes),
       );
+      double round(double v) => double.parse(v.toStringAsFixed(decimals));
       final raw = minVal + rng.nextDouble() * (maxVal - minVal);
-      final rounded = double.parse(raw.toStringAsFixed(1));
-      return HistoryPoint(timestamp: time, value: rounded);
+      // Rentang di dalam bucket, seperti min/maks dari get_history.
+      final spread = (maxVal - minVal) * 0.15;
+      return HistoryPoint(
+        timestamp: time,
+        value: round(raw),
+        min: round(max(minVal, raw - rng.nextDouble() * spread)),
+        max: round(min(maxVal, raw + rng.nextDouble() * spread)),
+      );
     });
 
-    return SensorSeries(parameterName: name, unit: unit, points: points);
+    return SensorSeries(
+      parameterName: name,
+      unit: unit,
+      points: points,
+      alertThreshold: alertThreshold,
+      // Seluruh data mock adalah data demo.
+      simulatedCount: points.length,
+    );
+  }
+}
+
+/// Kondisi sensor mock yang berjalan perlahan antar-polling (random walk).
+class _MockSensors {
+  double gas = 175;
+  int gasLeakPolls = 0;
+  double battery = 85;
+  double solarVoltage = 12.6;
+  double temperature = 28;
+  double humidity = 65;
+  bool energyOnline = true;
+
+  bool gasHigh = false;
+  bool batteryLow = false;
+  bool lastEnergyOnline = true;
+
+  void step(Random r) {
+    double walk(double v, double step, double lo, double hi) =>
+        (v + (r.nextDouble() * 2 - 1) * step).clamp(lo, hi).toDouble();
+
+    // Sesekali kebocoran gas bertahan beberapa polling, seperti simulator.
+    if (gasLeakPolls == 0 && r.nextDouble() < 0.02) gasLeakPolls = 6;
+    if (gasLeakPolls > 0) {
+      gasLeakPolls--;
+      gas = 240 + r.nextDouble() * 15;
+    } else {
+      gas = walk(gas.clamp(140, 210).toDouble(), 6, 140, 220);
+    }
+    solarVoltage = walk(solarVoltage, 0.2, 11, 14.5);
+    battery = walk(battery + (solarVoltage > 12 ? 0.2 : -0.2), 1, 55, 100);
+    temperature = walk(temperature, 0.3, 24, 34);
+    humidity = walk(humidity, 2, 40, 95);
+    // Offline jarang dan bertahan beberapa polling, bukan acak tiap polling.
+    energyOnline = energyOnline ? r.nextDouble() >= 0.01 : r.nextDouble() < 0.3;
   }
 }

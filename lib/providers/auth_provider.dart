@@ -7,17 +7,36 @@ import '../services/smart_house_service.dart';
 class AuthProvider extends ChangeNotifier {
   final SmartHouseService _service;
 
-  AuthProvider(this._service);
+  AuthProvider(this._service) {
+    _restoreSession();
+  }
 
   UserAccount? _user;
+  bool _isRestoring = true;
   bool _isLoading = false;
   bool? _disposed;
   String? _error;
 
   UserAccount? get user => _user;
   bool get isAuthenticated => _user != null;
+
+  /// `true` selama sesi tersimpan sedang dibaca saat aplikasi dibuka.
+  bool get isRestoring => _isRestoring;
   bool get isLoading => _isLoading;
   String? get error => _error;
+
+  Future<void> _restoreSession() async {
+    UserAccount? account;
+    try {
+      account = await _service.restoreSession();
+    } catch (_) {
+      account = null; // sesi rusak/tidak terbaca: minta login ulang
+    }
+    if (_disposed == true) return;
+    _user = account;
+    _isRestoring = false;
+    notifyListeners();
+  }
 
   Future<bool> login({required String email, required String password}) async {
     _isLoading = true;

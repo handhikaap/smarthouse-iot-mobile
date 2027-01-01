@@ -12,6 +12,10 @@ import '../models/subsystem_status.dart';
 abstract class SmartHouseService {
   Future<UserAccount> login({required String email, required String password});
 
+  /// Akun dari sesi login yang tersimpan di perangkat, atau `null` bila belum
+  /// pernah login / sudah logout. Dipanggil sekali saat aplikasi dibuka.
+  Future<UserAccount?> restoreSession();
+
   Future<void> logout();
 
   Future<List<SubsystemStatus>> fetchSubsystems();
@@ -25,10 +29,14 @@ abstract class SmartHouseService {
 
   Future<List<ControlLog>> fetchControlLogs();
 
+  /// Selesai dengan status perangkat yang sudah dikonfirmasi ESP32.
+  /// [onAccepted] dipanggil saat server sudah menyimpan perintah dan kini
+  /// menunggu perangkat. Gagal: melempar [CommandFailure].
   Future<ControllableDevice> sendDeviceCommand({
     required ControlDeviceId deviceId,
     bool? targetActive,
     bool? targetAutoMode,
+    void Function()? onAccepted,
   });
 
   Future<List<AppNotification>> fetchNotifications();
@@ -36,4 +44,7 @@ abstract class SmartHouseService {
   Future<void> markNotificationRead(String notificationId);
 
   Future<void> markAllNotificationsRead();
+
+  /// Membatalkan "tandai dibaca" untuk notifikasi tertentu.
+  Future<void> markNotificationsUnread(Set<String> notificationIds);
 }

@@ -30,6 +30,7 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+**/build/
 /coverage/
 .widget_preview/
 
@@ -55,3 +56,21 @@ android/gradlew.bat.bak
 android/key.properties
 *.jks
 *.keystore
+
+# Kredensial Supabase lokal (dipakai lewat --dart-define-from-file)
+supabase.env.json
+
+# Hasil generate tool lokal (knowledge graph graphify, setting lokal Claude Code)
+graphify-out/
+.claude/settings.local.json
+
+# Backend (bridge Node.js & Supabase CLI)
+node_modules/
+backend/**/.env.*
+backend/mosquitto/passwd
+backend/mosquitto/certs/
+backend/mosquitto/credentials.local.txt
+backend/firmware/**/secrets.h
+!backend/**/.env.example
+backend/supabase/.temp/
+*.log

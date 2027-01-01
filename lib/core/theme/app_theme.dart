@@ -1,239 +1,447 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
-/// Sistem desain Smart House 1: palet warm-stone + deep-emerald dengan
-/// garis tepi halus (hairline border) agar terasa modern dan bersih.
+import 'app_motion.dart';
+
+export 'app_motion.dart';
+
+/// Sistem desain Smart House 1.
+///
+/// Arah: rumah hijau yang terang. Kartu putih membulat di atas kanvas putih
+/// kehijauan, foto ruangan sebagai header, dan hijau daun hanya untuk aksi
+/// utama, pilihan aktif, dan status "menyala". Semua warna diambil lewat
+/// [HouseColors] agar light & dark mode selalu konsisten.
 class AppTheme {
   AppTheme._();
 
-  // Warna inti merek
-  static const Color primary = Color(0xFF1F6E5C);
-  static const Color primaryDeep = Color(0xFF143D34);
-  static const Color danger = Color(0xFFD92D20);
-  static const Color warning = Color(0xFFD97706);
-  static const Color success = Color(0xFF15803D);
+  /// Sudut kartu di seluruh aplikasi.
+  static const double cardRadius = 20;
 
-  // Warna aksen per subsistem
-  static const Color parkingAccent = Color(0xFF3B5BDB);
-  static const Color laundryAccent = Color(0xFFD97706);
-  static const Color safetyAccent = Color(0xFF0F766E);
-  static const Color energyAccent = Color(0xFF15803D);
+  // Aksen merek (hijau daun)
+  static const Color _accentLight = Color(0xFF2C7A36);
+  static const Color _accentDark = Color(0xFF7CC884);
 
-  // Permukaan & garis tepi Light Mode
-  static const Color lightCanvas = Color(0xFFF6F5F0);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSubtleFill = Color(0xFFF2F1EC);
-  static const Color lightBorder = Color(0xFFE5E3DA);
+  static const HouseColors _lightColors = HouseColors(
+    canvas: Color(0xFFF4F6F1),
+    surface: Color(0xFFFFFFFF),
+    raised: Color(0xFFE9EEE5),
+    hairline: Color(0x121A211B),
+    textPrimary: Color(0xFF1A211B),
+    textSecondary: Color(0xFF4C574D),
+    textMuted: Color(0xFF5D685E),
+    accent: _accentLight,
+    onAccent: Color(0xFFFFFFFF),
+    positive: Color(0xFF2C7A36),
+    // Teks merah tetap >= 4.5:1 di atas tint banner bahaya.
+    negative: Color(0xFFB3261E),
+    onNegative: Color(0xFFFFFFFF),
+    caution: Color(0xFFA84B0B),
+    info: Color(0xFF1F6FB2),
+  );
 
-  // Permukaan & garis tepi Dark Mode
-  static const Color darkCanvas = Color(0xFF101315);
-  static const Color darkSurface = Color(0xFF181C20);
-  static const Color darkSubtleFill = Color(0xFF21262C);
-  static const Color darkBorder = Color(0xFF2B3138);
+  static const HouseColors _darkColors = HouseColors(
+    canvas: Color(0xFF101511),
+    surface: Color(0xFF1A211B),
+    raised: Color(0xFF253026),
+    hairline: Color(0x17ECF1EA),
+    textPrimary: Color(0xFFECF1EA),
+    textSecondary: Color(0xFFB1BCB0),
+    textMuted: Color(0xFF939F93),
+    accent: _accentDark,
+    onAccent: Color(0xFF0F1A11),
+    positive: Color(0xFF7CC884),
+    negative: Color(0xFFF2706B),
+    onNegative: Color(0xFF101511),
+    caution: Color(0xFFE5AB4C),
+    info: Color(0xFF7DB7EA),
+  );
 
-  static Color cardBorder(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkBorder
-          : lightBorder;
+  static ThemeData get light => _build(Brightness.light, _lightColors);
+  static ThemeData get dark => _build(Brightness.dark, _darkColors);
 
-  static Color subtleFill(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? darkSubtleFill
-          : lightSubtleFill;
+  static ThemeData _build(Brightness brightness, HouseColors c) {
+    final isDark = brightness == Brightness.dark;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: _accentLight,
+          brightness: brightness,
+        ).copyWith(
+          primary: c.accent,
+          onPrimary: c.onAccent,
+          surface: c.surface,
+          onSurface: c.textPrimary,
+          onSurfaceVariant: c.textSecondary,
+          surfaceContainerLow: c.surface,
+          surfaceContainerHigh: c.raised,
+          outline: c.hairline,
+          outlineVariant: c.hairline,
+          error: c.negative,
+        );
 
-  static ThemeData get light {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: primary,
-      primary: primary,
-      surface: lightSurface,
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      fontFamily: 'Figtree',
     );
 
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: lightCanvas,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: lightCanvas,
+    final text = base.textTheme
+        .apply(bodyColor: c.textPrimary, displayColor: c.textPrimary)
+        .copyWith(
+          titleLarge: base.textTheme.titleLarge?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: c.textPrimary,
+          ),
+          titleMedium: base.textTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: c.textPrimary,
+          ),
+          titleSmall: base.textTheme.titleSmall?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: c.textSecondary,
+          ),
+          bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 15),
+          bodyMedium: base.textTheme.bodyMedium?.copyWith(
+            fontSize: 14,
+            height: 1.4,
+          ),
+          bodySmall: base.textTheme.bodySmall?.copyWith(
+            fontSize: 12,
+            color: c.textMuted,
+          ),
+          labelLarge: base.textTheme.labelLarge?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        );
+
+    const controlShape = StadiumBorder();
+
+    return base.copyWith(
+      scaffoldBackgroundColor: c.canvas,
+      textTheme: text,
+      extensions: [c],
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: const MotionAwarePageTransitionsBuilder(
+            PredictiveBackPageTransitionsBuilder(),
+          ),
+          TargetPlatform.iOS: const MotionAwarePageTransitionsBuilder(
+            CupertinoPageTransitionsBuilder(),
+          ),
+          TargetPlatform.windows: MotionAwarePageTransitionsBuilder(
+            ZoomPageTransitionsBuilder(),
+          ),
+        },
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: c.canvas,
+        foregroundColor: c.textPrimary,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        titleSpacing: 16,
         titleTextStyle: TextStyle(
-          color: Color(0xFF18201E),
+          fontFamily: 'Figtree',
+          color: c.textPrimary,
           fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
+          fontWeight: FontWeight.w600,
+        ),
+        iconTheme: IconThemeData(color: c.textSecondary, size: 20),
+        actionsIconTheme: IconThemeData(color: c.textSecondary, size: 20),
+      ),
+      iconTheme: IconThemeData(color: c.textMuted, size: 20),
+      cardTheme: CardThemeData(
+        color: c.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 3,
+        shadowColor: const Color(0xFF14301A).withValues(alpha: 0.18),
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(cardRadius),
+          side: BorderSide(color: c.hairline),
         ),
       ),
-      cardTheme: CardThemeData(
-        color: lightSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: lightBorder, width: 1),
+      listTileTheme: ListTileThemeData(
+        iconColor: c.textMuted,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        horizontalTitleGap: 12,
+        minVerticalPadding: 12,
+        titleTextStyle: TextStyle(
+          fontFamily: 'Figtree',
+          color: c.textPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontFamily: 'Figtree',
+          color: c.textSecondary,
+          fontSize: 13,
+          height: 1.4,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: lightSubtleFill,
+        fillColor: c.raised,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: 15,
+          vertical: 16,
         ),
+        labelStyle: TextStyle(color: c.textSecondary),
+        prefixIconColor: c.textMuted,
+        suffixIconColor: c.textMuted,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
         ),
+        // Batas kolom isian perlu kontras >= 3:1 (WCAG 1.4.11), hairline terlalu tipis.
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: lightBorder),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: c.textMuted.withValues(alpha: 0.7)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: primary, width: 1.6),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: c.negative),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: c.negative, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: Colors.white,
+          backgroundColor: c.accent,
+          foregroundColor: c.onAccent,
+          disabledBackgroundColor: c.raised,
+          disabledForegroundColor: c.textMuted,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: controlShape,
+          textStyle: const TextStyle(
+            fontFamily: 'Figtree',
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+          foregroundColor: c.textPrimary,
+          disabledForegroundColor: c.textMuted,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: controlShape,
+          side: BorderSide(color: c.hairline),
+          textStyle: const TextStyle(
+            fontFamily: 'Figtree',
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
           ),
-          side: const BorderSide(color: lightBorder),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: c.accent,
+          shape: controlShape,
+          textStyle: const TextStyle(
+            fontFamily: 'Figtree',
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: lightSurface,
-        selectedColor: primary.withValues(alpha: 0.14),
-        side: const BorderSide(color: lightBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        backgroundColor: c.surface,
+        selectedColor: c.accent,
+        disabledColor: c.raised,
+        side: BorderSide(color: c.hairline),
+        showCheckmark: false,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        shape: const StadiumBorder(),
+        // Chip hanya me-resolve warna label per state, bukan TextStyle-nya:
+        // WidgetStateTextStyle membuat warna jadi null (tampil putih di Android).
+        labelStyle: TextStyle(
+          fontFamily: 'Figtree',
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? c.onAccent
+                : c.textSecondary,
+          ),
+        ),
+      ),
+      // Posisi OFF memakai `outline` (= hairline, 1.2:1) untuk kenop & tepi
+      // jalur: hampir tak terlihat. textMuted memberi >= 3:1 (WCAG 1.4.11).
+      // null = kembali ke bawaan M3 (ON dan nonaktif).
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) ||
+                  states.contains(WidgetState.disabled)
+              ? null
+              : c.textMuted,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : states.contains(WidgetState.disabled)
+              ? null
+              : c.textMuted,
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: lightSurface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: primary.withValues(alpha: 0.14),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? primary : const Color(0xFF6B7280),
-          );
-        }),
-      ),
-      dividerTheme: const DividerThemeData(color: lightBorder, thickness: 1),
-    );
-  }
-
-  static ThemeData get dark {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: primary,
-      brightness: Brightness.dark,
-      primary: const Color(0xFF34A087),
-      surface: darkSurface,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: darkCanvas,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: darkCanvas,
+        // Wadah pil mengambang digambar HomeShell.
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false,
+        height: 64,
+        indicatorColor: c.accent,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 22,
+            color: states.contains(WidgetState.selected)
+                ? c.onAccent
+                : c.textMuted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? c.textPrimary
+                : c.textMuted,
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titleTextStyle: TextStyle(
-          color: Color(0xFFF3F4F6),
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
+          fontFamily: 'Figtree',
+          color: c.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+        contentTextStyle: TextStyle(
+          fontFamily: 'Figtree',
+          color: c.textSecondary,
+          fontSize: 14,
+          height: 1.4,
         ),
       ),
-      cardTheme: CardThemeData(
-        color: darkSurface,
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: c.textPrimary,
+        contentTextStyle: TextStyle(
+          fontFamily: 'Figtree',
+          color: c.canvas,
+          fontSize: 14,
+        ),
+        // Snackbar berwarna kebalikan tema, jadi aksinya ("Batalkan") memakai
+        // aksen tema kebalikan: >= 4.5:1 di atas latarnya.
+        actionTextColor: isDark ? _accentLight : _accentDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: c.canvas,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: darkBorder, width: 1),
+        showDragHandle: true,
+        dragHandleColor: c.textMuted,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: darkSubtleFill,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 15,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: darkBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF34A087), width: 1.6),
-        ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accent),
+      dividerTheme: DividerThemeData(color: c.hairline, thickness: 1, space: 1),
+      badgeTheme: BadgeThemeData(
+        backgroundColor: c.negative,
+        textColor: c.onNegative,
+        textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF2B8A74),
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          side: const BorderSide(color: darkBorder),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: darkSurface,
-        selectedColor: const Color(0xFF34A087).withValues(alpha: 0.22),
-        side: const BorderSide(color: darkBorder),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: darkSurface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFF34A087).withValues(alpha: 0.20),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? const Color(0xFF5EEAD4)
-                : const Color(0xFF9CA3AF),
-          );
-        }),
-      ),
-      dividerTheme: const DividerThemeData(color: darkBorder, thickness: 1),
     );
   }
 }
+
+/// Warna peran (role) Smart House. Ambil dengan `context.house`.
+@immutable
+class HouseColors extends ThemeExtension<HouseColors> {
+  final Color canvas;
+  final Color surface;
+  final Color raised;
+  final Color hairline;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color accent;
+  final Color onAccent;
+  final Color positive;
+  final Color negative;
+  final Color onNegative;
+  final Color caution;
+
+  /// Biru air: kelembapan dan cuaca.
+  final Color info;
+
+  const HouseColors({
+    required this.canvas,
+    required this.surface,
+    required this.raised,
+    required this.hairline,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.accent,
+    required this.onAccent,
+    required this.positive,
+    required this.negative,
+    required this.onNegative,
+    required this.caution,
+    required this.info,
+  });
+
+  @override
+  HouseColors copyWith() => this;
+
+  @override
+  HouseColors lerp(ThemeExtension<HouseColors>? other, double t) {
+    if (other is! HouseColors) return this;
+    Color l(Color a, Color b) => Color.lerp(a, b, t)!;
+    return HouseColors(
+      canvas: l(canvas, other.canvas),
+      surface: l(surface, other.surface),
+      raised: l(raised, other.raised),
+      hairline: l(hairline, other.hairline),
+      textPrimary: l(textPrimary, other.textPrimary),
+      textSecondary: l(textSecondary, other.textSecondary),
+      textMuted: l(textMuted, other.textMuted),
+      accent: l(accent, other.accent),
+      onAccent: l(onAccent, other.onAccent),
+      positive: l(positive, other.positive),
+      negative: l(negative, other.negative),
+      onNegative: l(onNegative, other.onNegative),
+      caution: l(caution, other.caution),
+      info: l(info, other.info),
+    );
+  }
+}
+
+extension HouseColorsX on BuildContext {
+  HouseColors get house => Theme.of(this).extension<HouseColors>()!;
+}
+
+/// Angka selalu tabular agar kolom nilai tidak bergeser.
+const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];

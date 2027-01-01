@@ -7,10 +7,11 @@ File ini berisi aturan arsitektur, konvensi kode, dan konteks proyek agar setiap
 ## 1. Konteks Proyek
 - **Nama Proyek**: Smart House 1 — Aplikasi Mobile (Kelompok 4, Praktikum Pemrograman IoT, Informatika ITENAS TA 2026/2027).
 - **Target Platform**: Android (APK release untuk pengumpulan). Web/Chrome hanya untuk mempercepat pengembangan UI.
-- **Tech Stack**: Flutter (Dart), `provider` (state management), `dio` (HTTP client), `fl_chart` (grafik historis).
+- **Tech Stack**: Flutter (Dart), `provider` (state management), `supabase_flutter` (backend: auth, database), `fl_chart` (grafik historis), `shared_preferences` (pengaturan lokal), `flutter_local_notifications` (notifikasi status bar Android).
+- **Backend**: ESP32 → MQTT (Mosquitto di laptop, TLS + ACL per perangkat) → bridge Node.js → Supabase ← aplikasi mobile & website. Skema database, bridge, dan kontrak topik MQTT ada di folder `backend/` repo ini (lihat `backend/README.md`).
 - **4 Subsistem Hardware**:
   1. `SubsystemType.parking` — Parkiran (Imam & Wiky): slot parkir, palang parkir (Servo 1).
-  2. `SubsystemType.laundryLight` — Jemuran & Lampu (Opik & Fikhar): suhu & kelembapan (DHT22), jemuran (Servo 2), LED lampu.
+  2. `SubsystemType.laundryLight` — Jemuran & Lampu (Opik & Fikhar): sensor hujan, jemuran (Servo 2), LED lampu.
   3. `SubsystemType.safety` — Keamanan (Rici): kadar gas (ppm), deteksi api, alarm/sirine darurat.
   4. `SubsystemType.energy` — Energi (Satria): baterai (%), tegangan panel surya (V), status pengisian.
 
@@ -24,13 +25,16 @@ SmartHouseService (data) -> Provider (state & logika) -> Screen & Widget (UI mur
 ```
 
 ### Aturan Wajib
-1. **Jangan panggil `Dio` / HTTP di `screens/` atau `widgets/`**. Semua komunikasi jaringan wajib berada di dalam implementasi `SmartHouseService` (`lib/services/`).
-2. **Jangan ubah UI atau Provider saat berpindah dari Mock ke Backend**:
-   - Buat file baru `lib/services/api_smart_house_service.dart` yang mengimplementasikan `SmartHouseService` (mengacu ke `docs/API_CONTRACT.md`).
-   - Ganti penyedia service di **satu tempat saja**, yaitu `lib/app.dart` (`Provider<SmartHouseService>`).
+1. **Jangan panggil `Supabase` / HTTP di `screens/` atau `widgets/`**. Semua komunikasi jaringan wajib berada di dalam implementasi `SmartHouseService` (`lib/services/`).
+2. **Jangan ubah UI atau Provider saat mengganti sumber data**:
+   - `lib/services/supabase_smart_house_service.dart` adalah implementasi asli; `mock_smart_house_service.dart` dipakai bila kredensial Supabase tidak diberikan (juga oleh `flutter test`).
+   - Pemilihan service hanya di **satu tempat**, yaitu `lib/app.dart` (`Provider<SmartHouseService>`), berdasarkan `SupabaseConfig.isConfigured`.
+   - Kredensial dibaca dari `--dart-define-from-file=supabase.env.json`; jangan menulis URL/key di kode.
 3. **Pertahankan pemisahan widget**: jika sebuah komponen UI dipakai ulang atau melebihi ~80 baris, pecah ke `lib/widgets/` atau private widget class yang rapi.
 4. **Semua model di `lib/models/` harus immutable (`final`)** dengan `copyWith(...)` bila perlu diperbarui.
-5. **Konsistensi Tema Terang & Gelap**: gunakan warna/border dari `AppTheme` (`AppTheme.cardBorder(context)`, `AppTheme.subtleFill(context)`) atau `Theme.of(context).colorScheme`. Hindari hardcode `Colors.white` / `Colors.black` pada permukaan kartu.
+5. **Gerak/animasi**: ambil durasi & kurva dari `context.motion` (`lib/core/theme/app_motion.dart`), jangan hardcode `Duration`. Pakai widget di `lib/widgets/motion_widgets.dart` (`StateSwitcher`, `ValueChange`, `RevealIf`, `LoadingSkeleton`, `AmbientPulse`). Status perangkat di UI hanya berubah dari jawaban perangkat (ack), tidak pernah dari tombol yang ditekan.
+6. **Konsistensi Tema Terang & Gelap**: gunakan warna/border dari `AppTheme` (`AppTheme.cardBorder(context)`, `AppTheme.subtleFill(context)`) atau `Theme.of(context).colorScheme`. Hindari hardcode `Colors.white` / `Colors.black` pada permukaan kartu. Teks di atas foto wajib lewat `PhotoHeader` (lapisan kanvas menjaga kontras).
+7. **Foto**: ambil dari `app_images.dart`; foto baru harus berlisensi bebas dan dicatat di `assets/images/CREDITS.md`.
 
 ---
 
@@ -45,10 +49,10 @@ SmartHouseService (data) -> Provider (state & logika) -> Screen & Widget (UI mur
 ---
 
 ## 4. Prioritas Pekerjaan Berikutnya
-1. **Backend REST API (`ApiSmartHouseService`)**: implementasi seluruh method pada `lib/services/smart_house_service.dart` menggunakan `dio` dengan `baseUrl` dinamis dari `SettingsProvider.serverBaseUrl` dan header `Authorization: Bearer <token>`.
-2. **Persistensi Lokal**: tambahkan `shared_preferences` dan/atau `flutter_secure_storage` untuk menyimpan token login, `serverBaseUrl`, `themeMode`, dan `alertsEnabled`.
-3. **Notifikasi Android**: tambahkan `flutter_local_notifications` (dan opsional FCM) dengan tetap menghormati status `SettingsProvider.alertsEnabled`.
-4. **Pengujian Android**: pastikan `android/app/src/main/AndroidManifest.xml` memiliki `<uses-permission android:name="android.permission.INTERNET"/>` dan uji `flutter build apk --release`.
+1. ~~Uji Supabase asli~~ (selesai): migrasi terpasang; bridge + simulator lulus uji Dashboard, Kontrol (ack), Notifikasi, dan status offline.
+2. ~~Persistensi Lokal~~ (selesai): `SettingsProvider` menerima `SharedPreferences` (dari `main.dart`); tanpa itu (tes) hanya di memori. Sesi login dipulihkan lewat `SmartHouseService.restoreSession()` saat `AuthProvider` dibuat. Menu "Alamat Server API" tidak dipakai oleh backend Supabase.
+3. ~~Notifikasi Android~~ (selesai): `NotificationProvider` meneruskan peringatan baru ke `AlertNotifier` (`LocalAlertNotifier` di Android, `NoopAlertNotifier` di tes/web). Opsional berikutnya: FCM agar tetap muncul saat aplikasi ditutup paksa.
+4. **Pengujian Android**: uji di HP asli (koneksi Supabase, izin notifikasi), uji dengan ESP32, lalu terakhir `flutter build apk --release --dart-define-from-file=supabase.env.json`.
 
 ---
 

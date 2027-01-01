@@ -14,7 +14,7 @@ Dibangun menggunakan **Flutter (Dart)** untuk Android (dan dapat dijalankan di C
 | Subsistem | PIC Hardware | Parameter & Aktuator |
 | :--- | :--- | :--- |
 | **Parkiran** | Imam & Wiky | Status slot parkir, palang parkir (Servo 1) |
-| **Jemuran & Lampu** | Opik & Fikhar | Suhu & kelembapan (DHT22), jemuran otomatis (Servo 2), LED lampu |
+| **Jemuran & Lampu** | Opik & Fikhar | Sensor hujan, jemuran otomatis (Servo 2), LED lampu |
 | **Keamanan (Gas & Api)** | Rici | Kadar gas (ppm), deteksi api, alarm/sirine darurat |
 | **Energi (Panel Surya)** | Satria | Kapasitas baterai (%), tegangan panel surya (V), status pengisian |
 
@@ -26,21 +26,22 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 
 1. **Setup Proyek & Sistem Desain (`lib/core/theme/app_theme.dart`)**
    - Proyek Flutter Android + Web dengan library `provider`, `dio`, dan `fl_chart`.
-   - Sistem tema khusus (*warm-stone* + *deep-emerald*, *hairline border*, *tabular figures*, warna aksen tiap subsistem) yang mendukung **Mode Terang** dan **Mode Gelap**.
+   - Sistem tema khusus (hijau daun di atas kanvas putih kehijauan, kartu putih membulat, foto header, font Figtree, *tabular figures*) yang mendukung **Mode Terang** dan **Mode Gelap**.
 2. **Halaman Login (`lib/screens/auth/login_screen.dart`)**
    - Validasi form email & password, tombol tampilkan/sembunyikan password, *loading state*, serta tombol ubah **Alamat Server API** sebelum login.
    - Akun demo (mode simulasi): `admin@smarthouse.id` / `123456`.
 3. **Dashboard Utama (`lib/screens/dashboard/dashboard_screen.dart`)**
-   - *Hero card* ringkasan rumah (status normal/waspada, jam *update* otomatis tiap 5 detik, jumlah subsistem online).
+   - Header foto berisi sapaan dan tombol notifikasi, lalu kartu kondisi rumah (status normal/waspada, jam *update* otomatis tiap 5 detik, jumlah subsistem online).
+   - 4 kotak metrik utama (misal Suhu, Kelembapan, Gas, Baterai) dengan garis kecil dari pembacaan terakhir.
    - *AlertBanner* otomatis saat ada subsistem dalam kondisi bahaya.
    - 4 kartu subsistem (Parkiran, Jemuran & Lampu, Keamanan, Energi) dengan kotak metrik 2 kolom yang tersinkronisasi dengan tab Kontrol.
 4. **Halaman Detail Subsistem & Grafik Historis (`lib/screens/subsystem_detail/subsystem_detail_screen.dart`)**
-   - Menampilkan kondisi *live* terbaru + **Filter Periode Wajib Modul: `1 Hari`, `3 Hari`, `7 Hari`, `14 Hari`, `30 Hari`**.
+   - Header foto dengan metrik terkini, *gauge* pengukuran terakhir (hanya baca), kondisi *live* terbaru + **Filter Periode: `1 Hari`, `3 Hari`, `5 Hari`, `7 Hari`, `14 Hari`, `30 Hari`**.
    - Grafik garis interaktif menggunakan `fl_chart` lengkap dengan *tooltip* sentuh dan pilihan multi-parameter (misal Suhu vs Kelembapan, Baterai vs Tegangan Surya).
    - Grid statistik 2×2 wajib modul (**Rata-rata, Minimum, Maksimum, Jumlah Data**, dan waktu pembaruan terakhir) + 5 riwayat pengukuran terakhir.
 5. **Halaman Kontrol & Otomatisasi (`lib/screens/control/control_screen.dart`)**
    - Kontrol 4 aktuator: **Palang Parkir**, **Jemuran Pakaian**, **Lampu LED Rumah**, dan **Alarm Darurat**.
-   - Sakelar **Mode Otomatis / Manual** beserta keterangan aturan otomatisasinya.
+   - Grid perangkat berfoto dengan tombol daya dan filter per subsistem. Ketuk kartu untuk membuka panel berisi sakelar **Mode Otomatis / Manual**, aturan otomatisasi, dan tombol aksi.
    - **Dialog Konfirmasi Keselamatan** untuk perangkat sensitif (Palang Parkir & Alarm Darurat).
    - **Riwayat Controlling** dengan alur status eksekusi `Mengirim` → `Berhasil` / `Gagal`, langsung menyinkronkan status kartu di Dashboard.
 6. **Tab Notifikasi & Mode Senyap (`lib/screens/notifications/notifications_screen.dart`)**
@@ -56,10 +57,11 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 
 ## Tugas Lanjutan (Untuk Edsel / Kolaborasi Berikutnya)
 
-- [ ] **Integrasi REST API Backend**: Buat `lib/services/api_smart_house_service.dart` yang mengimplementasikan `SmartHouseService` menggunakan `dio` (lihat acuan di `docs/API_CONTRACT.md`), lalu ganti 1 baris di `lib/app.dart`.
-- [ ] **Penyimpanan Lokal Persisten**: Simpan token login, alamat server API, mode gelap, dan preferensi notifikasi memakai `flutter_secure_storage` / `shared_preferences` agar tidak ter-reset saat aplikasi ditutup.
-- [ ] **Notifikasi Sistem Android**: Pasang `flutter_local_notifications` (dan opsional Firebase Cloud Messaging / FCM) agar peringatan bahaya gas/api muncul di *status bar* HP Android.
-- [ ] **Uji di Perangkat Android Asli**: Tes koneksi ke backend laptop/server di jaringan Wi-Fi yang sama dan pastikan izin internet Android (`AndroidManifest.xml`) aktif.
+- [x] **Integrasi Backend Supabase**: `lib/services/supabase_smart_house_service.dart` mengimplementasikan `SmartHouseService` di atas Supabase. Data sensor masuk lewat MQTT → bridge → Supabase (folder `backend/`). Aktif otomatis bila kredensial diberikan saat `flutter run` (lihat langkah 3).
+- [x] **Uji Backend Asli**: Migrasi sudah terpasang di project Supabase. Bridge + simulator (`npm start` & `npm run simulate` di `backend/bridge`) lulus uji alur lengkap: telemetri 4 subsistem masuk, perintah Lampu `Mengirim` → `Berhasil` (±2 detik), riwayat controlling & grafik (`get_history`) terisi, notifikasi gas tinggi muncul, dan saat simulator dimatikan keempat subsistem *offline* + notifikasinya muncul.
+- [x] **Penyimpanan Lokal Persisten**: Mode gelap, preferensi notifikasi, dan alamat server API disimpan dengan `shared_preferences` (`SettingsProvider`). Sesi login (token) disimpan oleh `supabase_flutter` dan dipulihkan saat aplikasi dibuka (`AuthProvider.isRestoring`), jadi tidak perlu login ulang.
+- [x] **Notifikasi Sistem Android**: `flutter_local_notifications` menampilkan peringatan baru (kritis/peringatan: gas, api, baterai, subsistem offline) di *status bar* lewat `LocalAlertNotifier`, mengikuti sakelar notifikasi. Batasan: peringatan dicek dengan *polling* tiap 5 detik selama aplikasi masih hidup (termasuk di latar belakang); bila aplikasi ditutup paksa, perlu FCM (opsional, belum dipasang).
+- [ ] **Uji di Perangkat Android Asli**: Tes koneksi ke Supabase dari HP (izin internet sudah ditambahkan di `AndroidManifest.xml`).
 - [ ] **Uji Integrasi dengan Hardware ESP32**: Dokumentasikan bukti (screenshot/video) perintah dari aplikasi menggerakkan palang, jemuran, lampu, dan sirine.
 - [ ] **Build APK Release**: Bangun `app-release.apk` untuk dikumpulkan.
 
@@ -69,10 +71,13 @@ Seluruh kerangka arsitektur dan tampilan antarmuka (**Tahap 0–4**) sudah seles
 
 ```text
 lib/
-├─ main.dart                        # Entry point (1 baris menjalankan SmartHouseApp)
+├─ main.dart                        # Entry point: inisialisasi Supabase, penyimpanan lokal, notifikasi
 ├─ app.dart                         # MultiProvider, tema, dan auth gate (Login <-> HomeShell)
 ├─ core/
-│   └─ theme/app_theme.dart         # Sistem desain: warna, tipografi, tema terang & gelap
+│   ├─ config/supabase_config.dart  # Kredensial Supabase dari --dart-define
+│   └─ theme/
+│       ├─ app_theme.dart           # Sistem desain: warna, tipografi, tema terang & gelap
+│       └─ app_images.dart          # Foto per subsistem & perangkat (assets/images/)
 ├─ models/                          # Cetakan data immutable (DTO)
 │   ├─ auth_session.dart
 │   ├─ subsystem_status.dart
@@ -81,7 +86,10 @@ lib/
 │   └─ app_notification.dart
 ├─ services/                        # Lapisan sumber data
 │   ├─ smart_house_service.dart     # Kontrak/interface utama (JANGAN dipecah ke UI)
-│   └─ mock_smart_house_service.dart# Data simulasi saat ini
+│   ├─ mock_smart_house_service.dart# Data simulasi (dipakai bila Supabase belum diatur)
+│   ├─ supabase_smart_house_service.dart # Data asli dari Supabase
+│   ├─ alert_notifier.dart          # Kontrak notifikasi status bar (+ versi kosong untuk tes/web)
+│   └─ local_alert_notifier.dart    # Notifikasi status bar Android (flutter_local_notifications)
 ├─ providers/                       # State management (ChangeNotifier)
 │   ├─ auth_provider.dart
 │   ├─ settings_provider.dart
@@ -103,7 +111,12 @@ lib/
     ├─ subsystem_card.dart
     ├─ history_line_chart.dart
     ├─ stats_summary_grid.dart
-    ├─ device_control_card.dart
+    ├─ device_control_card.dart     # Isi panel bawah di tab Kontrol
+    ├─ device_tile.dart             # Kartu foto + tombol daya di grid Kontrol
+    ├─ metric_tile.dart
+    ├─ photo_header.dart
+    ├─ reading_gauge.dart
+    ├─ two_column_grid.dart
     ├─ control_log_tile.dart
     └─ notification_tile.dart
 ```
@@ -135,6 +148,13 @@ flutter pub get
 ```
 
 ### 3. Menjalankan Aplikasi
+Tanpa pengaturan apa pun, aplikasi memakai **data dummy (Mock)**. Untuk memakai data asli dari Supabase:
+
+1. Salin `supabase.env.example.json` menjadi `supabase.env.json` (file ini tidak ikut ter-commit).
+2. Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` dari Supabase Dashboard → *Project Settings → API Keys* (anon key lama juga bisa).
+3. Tambahkan `--dart-define-from-file=supabase.env.json` ke perintah `flutter run` / `flutter build` di bawah.
+4. Login memakai akun yang dibuat di Supabase Dashboard → *Authentication → Users*.
+
 **Opsi A — Di Chrome (paling cepat untuk cek UI):**
 ```bash
 flutter run -d chrome
@@ -190,11 +210,14 @@ flutter test
 ```
 Untuk membuat file APK Android yang siap diinstal di HP:
 ```bash
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=supabase.env.json
 ```
 Hasil APK tersimpan di `build/app/outputs/flutter-apk/app-release.apk`.
 
 ### 6. Troubleshooting Umum
 - **Perubahan tidak muncul setelah `git pull`**: jalankan `flutter pub get`, lalu lakukan **Hot Restart** (tekan `R` besar di terminal, bukan `r` kecil).
 - **Error Gradle saat pertama kali run di Android**: pastikan koneksi internet aktif karena Gradle perlu mengunduh dependensi Android pertama kali, atau jalankan `flutter clean && flutter pub get`.
-- **HP Android tidak bisa akses backend di laptop (`localhost`)**: gunakan **IP lokal laptop** (cek lewat `ipconfig` di Windows, misal `http://192.168.1.15:8000/api`) dan ubah langsung lewat menu **Pengaturan → Alamat Server API** di dalam aplikasi.
+- **Aplikasi masih menampilkan data dummy**: pastikan `--dart-define-from-file=supabase.env.json` ikut dijalankan dan kedua nilai di file itu terisi. Lakukan *Hot Restart* penuh (stop lalu `flutter run` lagi), karena nilai `--dart-define` hanya terbaca saat build.
+- **Perintah kontrol selalu "Gagal"**: bridge MQTT belum berjalan atau ESP32/simulator tidak membalas ack dalam 10 detik. Cek log bridge di `backend/bridge`.
+- **`JAVA_HOME is set to an invalid directory ... Android Studio\jbr`**: Flutter masih menunjuk JDK Android Studio yang sudah tidak ada. Arahkan ke JDK yang terpasang, mis. `flutter config --jdk-dir="C:\Program Files\Java\jdk-17"`.
+- **Notifikasi tidak muncul di status bar**: pastikan izin notifikasi aplikasi diizinkan (Android 13+ menanyakannya saat aplikasi pertama dibuka) dan sakelar *Peringatan notifikasi* di Pengaturan menyala.

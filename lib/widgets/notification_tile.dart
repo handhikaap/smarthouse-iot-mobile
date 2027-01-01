@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/app_notification.dart';
 import '../models/subsystem_status.dart';
+import 'status_chip.dart';
 
-/// Kartu notifikasi dengan garis aksen kiri dan badge tingkat keparahan.
+/// Kartu notifikasi. Lampu menyala sesuai tingkat keparahan selama belum
+/// dibaca, lalu padam (berongga) setelah dibaca.
 class NotificationTile extends StatelessWidget {
   final AppNotification notification;
   final VoidCallback onTap;
@@ -15,111 +17,108 @@ class NotificationTile extends StatelessWidget {
     required this.onTap,
   });
 
-  Color get _severityColor => switch (notification.severity) {
-        NotificationSeverity.critical => AppTheme.danger,
-        NotificationSeverity.warning => AppTheme.warning,
-        NotificationSeverity.info => AppTheme.primary,
-      };
+  LampTone get _tone {
+    if (notification.isRead) return LampTone.off;
+    return switch (notification.severity) {
+      NotificationSeverity.critical => LampTone.alert,
+      NotificationSeverity.warning => LampTone.pending,
+      NotificationSeverity.info => LampTone.on,
+    };
+  }
 
-  IconData get _severityIcon => switch (notification.severity) {
-        NotificationSeverity.critical => Icons.crisis_alert_rounded,
-        NotificationSeverity.warning => Icons.warning_amber_rounded,
-        NotificationSeverity.info => Icons.info_outline_rounded,
-      };
+  /// Tingkat keparahan juga ditulis, tidak hanya lewat warna lampu.
+  String get _severityLabel => switch (notification.severity) {
+    NotificationSeverity.critical => 'Kritis',
+    NotificationSeverity.warning => 'Peringatan',
+    NotificationSeverity.info => 'Info',
+  };
 
   String get _subsystemLabel => switch (notification.subsystemType) {
-        SubsystemType.parking => 'Parkiran',
-        SubsystemType.laundryLight => 'Jemuran & Lampu',
-        SubsystemType.safety => 'Keamanan',
-        SubsystemType.energy => 'Energi',
-      };
+    SubsystemType.parking => 'Parkiran',
+    SubsystemType.laundryLight => 'Jemuran & Lampu',
+    SubsystemType.safety => 'Keamanan',
+    SubsystemType.energy => 'Energi',
+  };
 
   @override
   Widget build(BuildContext context) {
+    final c = context.house;
     final unread = !notification.isRead;
-    final colors = Theme.of(context).colorScheme;
-    final borderColor = unread
-        ? _severityColor.withValues(alpha: 0.35)
-        : AppTheme.cardBorder(context);
 
-    return Card(
-      color: unread ? colors.surface : colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: borderColor, width: unread ? 1.2 : 1),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _severityColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+    // Satu kalimat untuk pembaca layar: judul, pesan, keparahan, waktu.
+    return MergeSemantics(
+      child: Card(
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: IndicatorLamp(tone: _tone),
                 ),
-                child: Icon(_severityIcon, color: _severityColor, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            style: TextStyle(
-                              fontWeight:
-                                  unread ? FontWeight.w700 : FontWeight.w600,
-                              fontSize: 14.5,
-                            ),
-                          ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        notification.title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: unread ? c.textPrimary : c.textSecondary,
                         ),
-                        if (unread)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: _severityColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      notification.message,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        height: 1.35,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '$_subsystemLabel • ${_formatTime(notification.timestamp)}',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        notification.message,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$_severityLabel · $_subsystemLabel · '
+                        '${relativeTime(notification.timestamp, DateTime.now())}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: c.textMuted,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 4),
+                // Sama dengan kartu subsistem: kartu ini membuka halaman detail.
+                Icon(Icons.chevron_right_rounded, size: 20, color: c.textMuted),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  String _formatTime(DateTime dt) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(dt.day)}/${two(dt.month)} '
-        '${two(dt.hour)}:${two(dt.minute)}:${two(dt.second)}';
-  }
+/// Waktu peringatan yang cepat dibaca: "baru saja", "5 menit lalu",
+/// "3 jam lalu" (hari yang sama), "kemarin 23:10", lalu tanggal lengkap.
+/// Daftar diperbarui tiap 5 detik, jadi teks ini ikut maju sendiri.
+String relativeTime(DateTime t, DateTime now) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final clock = '${two(t.hour)}:${two(t.minute)}';
+  final diff = now.difference(t);
+  // Negatif = jam HP sedikit di belakang server.
+  if (diff.inMinutes < 1) return 'baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(t.year, t.month, t.day);
+  if (day == today) return '${diff.inHours} jam lalu';
+  if (day == today.subtract(const Duration(days: 1))) return 'kemarin $clock';
+  return '${two(t.day)}/${two(t.month)} $clock';
 }

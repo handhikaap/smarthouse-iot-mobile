@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_images.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/motion_widgets.dart';
+import '../../widgets/photo_header.dart';
 
-/// Halaman masuk akun dengan desain bersih dan konfigurasi alamat server.
+/// Halaman masuk akun dan konfigurasi alamat server.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -43,11 +46,13 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: const Text('Alamat Server Backend'),
+          title: const Text('Alamat server API'),
           content: TextField(
             controller: controller,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
             decoration: InputDecoration(
-              labelText: 'Base URL API',
+              labelText: 'Base URL',
               hintText: 'http://192.168.1.100:8000/api',
               errorText: errorText,
             ),
@@ -83,72 +88,82 @@ class _LoginScreenState extends State<LoginScreen> {
     final serverUrl = context.select<SettingsProvider, String>(
       (s) => s.serverBaseUrl,
     );
+    final c = context.house;
+    final photoSpace = MediaQuery.sizeOf(context).height * 0.24;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            PhotoHeader(
+              image: AppImages.home,
+              photoSpace: photoSpace,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(24, 32, 24, photoSpace),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: c.accent,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Icon(
+                            Icons.eco_rounded,
+                            size: 36,
+                            color: c.onAccent,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Smart House 1',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 30,
+                            height: 1.15,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Pantau dan kendalikan rumah Kelompok 4',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              constraints: const BoxConstraints(maxWidth: 448),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [AppTheme.primaryDeep, AppTheme.primary],
-                        ),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Icon(
-                        Icons.home_work_rounded,
-                        size: 36,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Smart House 1',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Pantau & kendalikan rumah pintar Kelompok 4\ndalam satu genggaman.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[600],
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.all(20),
                       child: Form(
                         key: _formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              'Masuk ke Akun',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 16),
                             TextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
                               decoration: const InputDecoration(
                                 labelText: 'Email',
                                 prefixIcon: Icon(Icons.email_outlined),
@@ -162,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                             TextFormField(
                               controller: _passwordController,
                               obscureText: _obscurePassword,
@@ -170,6 +185,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 labelText: 'Password',
                                 prefixIcon: const Icon(Icons.lock_outline),
                                 suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Tampilkan password'
+                                      : 'Sembunyikan password',
                                   icon: Icon(
                                     _obscurePassword
                                         ? Icons.visibility_outlined
@@ -192,41 +210,55 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
-                            if (auth.error != null) ...[
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.danger.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  auth.error!,
-                                  style: const TextStyle(
-                                    color: AppTheme.danger,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
+                            RevealIf(
+                              visible: auth.error != null,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.negative.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Text(
+                                      auth.error ?? '',
+                                      style: TextStyle(
+                                        color: c.negative,
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                             const SizedBox(height: 20),
                             SizedBox(
-                              height: 50,
+                              height: 48,
                               child: FilledButton(
                                 onPressed: auth.isLoading ? null : _submit,
-                                child: auth.isLoading
-                                    ? const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
+                                child: StateSwitcher(
+                                  child: auth.isLoading
+                                      ? SizedBox(
+                                          key: const ValueKey('busy'),
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: c.textMuted,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'Masuk',
+                                          key: ValueKey('idle'),
                                         ),
-                                      )
-                                    : const Text('Masuk'),
+                                ),
                               ),
                             ),
                           ],
@@ -236,52 +268,23 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Center(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: _openServerDialog,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.subtleFill(context),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppTheme.cardBorder(context),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.dns_outlined,
-                              size: 16,
-                              color: AppTheme.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                serverUrl,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 14,
-                              color: Colors.grey[600],
-                            ),
-                          ],
+                    child: TextButton.icon(
+                      onPressed: _openServerDialog,
+                      style: TextButton.styleFrom(
+                        foregroundColor: c.textMuted,
+                        textStyle: const TextStyle(
+                          fontSize: 12,
+                          fontFeatures: tabularFigures,
                         ),
                       ),
+                      icon: const Icon(Icons.dns_outlined, size: 16),
+                      label: Text(serverUrl, overflow: TextOverflow.ellipsis),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
